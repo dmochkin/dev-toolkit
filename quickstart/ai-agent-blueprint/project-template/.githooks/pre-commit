@@ -1,0 +1,25 @@
+#!/bin/bash
+# Git pre-commit hook: runs before every commit, by people and agents alike.
+#   1. Secret scan: refuses the commit if staged changes look like they hold a secret.
+#   2. Checks: runs scripts/check.sh (tests + lint) and refuses the commit if it fails.
+# Broken code and secrets never reach the reviewer or the repository.
+#
+# Turned on by: git config core.hooksPath .githooks
+
+set -uo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root" || exit 1
+
+bash scripts/scan-secrets.sh --staged || exit 1
+
+if [ ! -f scripts/check.sh ]; then
+  echo "pre-commit: scripts/check.sh is missing. Set up the project's test and lint command first (see docs/design.md)." >&2
+  exit 1
+fi
+
+echo "pre-commit: running scripts/check.sh"
+if ! bash scripts/check.sh; then
+  echo "pre-commit: checks failed, commit refused. Fix the failures and commit again." >&2
+  exit 1
+fi

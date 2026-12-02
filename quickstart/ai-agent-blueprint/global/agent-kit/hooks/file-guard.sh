@@ -1,0 +1,38 @@
+#!/bin/bash
+# PreToolUse hook for Read, Write, Edit, MultiEdit and NotebookEdit, in EVERY project.
+#
+# Agents never read or write secrets, and never change Claude's settings or the
+# agent kit (that would let them switch off their own guards).
+
+source "$HOME/.claude/agent-kit/lib/common.sh"
+
+hook_input=$(cat)
+tool_name=$(jq -r '.tool_name // ""' <<<"$hook_input")
+file_path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$hook_input")
+[ -n "$file_path" ] || exit 0
+
+file_name=$(basename "$file_path")
+
+# --- Secrets, for every tool, reading included.
+case "$file_name" in
+  .env.example|.env.sample|.env.template) ;;
+  .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.json)
+    deny_tool_call "Agent kit: $file_name may hold secrets. Agents never read or write secrets; ask the user. (.env.example is allowed.)" ;;
+esac
+case "$file_path" in
+  */.ssh/*|*/.aws/*|*/.config/gh/*|*/Keychains/*|*/.netrc|*/.npmrc|*/.pypirc)
+    deny_tool_call "Agent kit: $file_path holds credentials. Agents never read or write them; ask the user." ;;
+esac
+
+# --- Claude settings and the agent kit: reading is fine, changing is not.
+case "$tool_name" in
+  Write|Edit|MultiEdit|NotebookEdit)
+    case "$file_path" in
+      "$HOME/.claude/agent-kit/"*|*/.claude/settings.json|*/.claude/settings.local.json)
+        deny_tool_call "Agent kit: agents may not change Claude settings or the agent kit. The user runs the kit's install.sh." ;;
+      */.githooks/*|*/.git/hooks/*)
+        deny_tool_call "Agent kit: agents may not change git hooks (they run the secret scan and tests before every commit)." ;;
+    esac ;;
+esac
+
+exit 0

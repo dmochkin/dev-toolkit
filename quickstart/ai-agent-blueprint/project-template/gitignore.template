@@ -1,0 +1,18 @@
+# Agent kit: private working files (questions, work log, tasks, plans, state).
+.agent/
+
+# Runbook stays private until the user decides to publish it.
+docs/runbook.md
+
+# Secrets never go in the repository. Example files are fine.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code personal settings.
+.claude/settings.local.json
+
+# macOS
+.DS_Store

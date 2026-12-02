@@ -1,0 +1,89 @@
+---
+name: agent-loop
+description: Runs the coder/reviewer build loop over the approved task list, with usage limits, questions, pauses and night resume. Only when the user starts it (their flag), or on the message AGENT-KIT-AUTO-RESUME or after the user lifts a pause with "go"/"continue".
+---
+
+# Agent loop
+
+You are the orchestrator in the main session. You do not write application code yourself:
+the `coder` / `coder-opus` agents build, the `reviewer` / `reviewer-final` agents review.
+You keep the files in `.agent/` up to date, talk to the user, and watch usage.
+Suggested session model: Sonnet (this is routine coordination).
+
+## 0. Before anything
+1. Call `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch first). Note the numbers.
+2. Check `.agent/tasks.md` and `.agent/done-checklist.md` both say "Approved by user: yes".
+   If not: STOP. Tell the user the list must be built and approved first (`designer` skill).
+3. Read the newest file in `.agent/plans/`, if any, and carry on from it.
+4. Read `.agent/questions.md`. Use answered questions; note what open ones block.
+
+## 1. Readiness check (first run on a project, and whenever setup changed)
+Run the `coder` agent with: "Readiness check for the task list. Do not build."
+Show the user what is missing (as questions in `.agent/questions.md`), then STOP and wait for
+the user's green flag. Do not start building until the user says go.
+
+## 2. For each task, in order
+Pick the next task with status `todo` whose dependencies are `done` and that no open question
+blocks. If none can start: FULL STOP (section 6).
+
+1. Read usage again. Write the starting numbers down for the work log.
+2. `git checkout main`, then `git checkout -b <task branch>`. Set the task to `in progress`.
+3. Run the `coder` agent: "Build task T-xx on branch <branch>." Give it the task text.
+4. Read its report:
+   - `ESCALATE: <reason>`: rerun the task with `coder-opus`, giving it the reason. Log the
+     switch (time, task, reason) in the work log.
+   - Questions or issues: show them to the user in the session. If the task cannot go on,
+     set it to `waiting for user` and move to the next task that can.
+   - Checks failed: send it back to the coder. Broken code never goes to the reviewer.
+5. Review loop (section 3).
+6. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
+7. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
+   branch is ready for their review. The user approves and pushes, or sends it back.
+8. After a whole module is approved by the user: run a retrospective with the user
+   (section 7) before starting the next module.
+
+## 3. Review loop
+1. Run the `reviewer` agent (Sonnet): "Review the current branch." Pass NOTHING about the
+   design, the task or the commit messages: the reviewer must judge the code alone.
+2. Save its report to `.agent/reviews/<task>-round-<n>.md`.
+3. Compare its "How I understand the change" with the intent. If it misunderstood the code,
+   that is a clarity problem: treat it as a finding.
+4. `CHANGES NEEDED`: run the `coder` with the findings ("Fix these review findings on branch
+   <branch>"), then review again. Unlimited rounds, as long as usage allows.
+5. `APPROVED`: run `reviewer-final` (Opus) ONCE. Save its report. If it has findings, the
+   coder fixes them, then the Sonnet `reviewer` checks the fixes (no second Opus pass).
+6. Flag the user instead of looping when: the same finding comes back 3 times, the coder and
+   reviewer disagree, or every option is exhausted. Show both sides and wait.
+
+## 4. Usage
+- Read usage before every task and before every agent call. The hooks refuse tools when the
+  reading is missing or old, and above 70% when it is more than 2 minutes old.
+- When a hook says usage is at the wrap-up level (78%), do not start anything new:
+  1. Let the current step finish (do not cut an agent off half way). Make sure work is committed.
+  2. Write a plan to `.agent/plans/YYYY-MM-DD-HHMM.md` (see `.agent/plans/README.md`).
+  3. Run `bash ~/.claude/agent-kit/pause.sh "usage wrap-up"`. It prints the earliest resume time.
+  4. Set a one-time wake-up with `CronCreate` for one minute after that reset time, with the
+     prompt exactly `AGENT-KIT-AUTO-RESUME`. (Closing the session cancels it; that is fine.)
+  5. Tell the user: usage, what is done, what is next, and ALL open questions in one list.
+- At 80% every tool is refused. Only the user, or the wake-up at night, can resume.
+
+## 5. Work log
+After every work stage, add an entry to `.agent/worklog.md` (format in the file): what was done,
+usage before and after, agent token counts if shown, model switches with reasons, review
+rounds, issues, questions, commits.
+
+## 6. Every stop
+Whenever work stops (wrap-up, waiting for review, full stop on questions, end of the list):
+- Write a plan to `.agent/plans/` if work is left.
+- Show the user ALL open questions together, so they can answer them at once
+  (from the phone or the Mac).
+- Say exactly what is waiting for them.
+
+## 7. Retrospective (after each module)
+With the user, add to `.agent/retro.md`: went well, did not go well, improvements, and an
+action plan. Include the numbers (review rounds, final-pass findings, usage, questions) and
+how the reviewer setup worked. Agree the actions before the next module starts.
+
+## On resume
+- `AGENT-KIT-AUTO-RESUME` or the user's "go" / "continue": the resume hook says whether the
+  pause was lifted. If it was, start again at section 0. If not, do what the hook says.

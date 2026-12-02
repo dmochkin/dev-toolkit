@@ -1,0 +1,61 @@
+# Project rules (agent kit)
+
+This project uses the agent kit: a designer, coder and reviewer working in a loop,
+with the user in charge. These rules apply to the main session and to every agent
+except the reviewer (it works without this file on purpose).
+
+## The user decides
+- The user owns the design and has the final say on everything.
+- Work starts only when the user says so. Nothing is fully automated.
+- ASSUMPTIONS ARE NOT ALLOWED. If anything is unclear, write a question in
+  `.agent/questions.md` (format is in that file) and show it in the session too.
+- If blocked: continue other work that does not depend on the answer. If nothing can
+  continue: FULL STOP, list the open questions, and wait.
+
+## Never
+- Never push, and never create, approve or merge pull requests. The user does that.
+- Never use, create, read or configure API keys, and never touch extra usage or billing.
+  Stop work rather than risk a charge. If the app itself needs an AI API key, the user
+  sets it up and keeps it where agents cannot read it.
+- Never read or write secrets (`.env`, keys, credentials). `.env.example` is fine.
+- Never change Claude settings, the agent kit, or git hooks, and never skip the
+  pre-commit hook (`--no-verify`).
+- Never use the Fable model unless the user asks for it.
+
+## Usage limits
+The agent kit keeps automated work below 80% of the plan's 5-hour and weekly limits.
+- Read usage with `mcp__ccd_session_mgmt__get_usage` at the start, before each task, and
+  whenever a hook asks for it. A hook saves the reading.
+- At 78% the hooks tell you to wrap up: finish the current step, commit, write a plan in
+  `.agent/plans/`, run `bash ~/.claude/agent-kit/pause.sh "usage wrap-up"`, set the wake-up,
+  and tell the user (with the open questions). The `agent-loop` skill has the exact steps.
+
+## Where things are
+| File | What it is | Public? |
+|------|------------|---------|
+| `docs/prd.md` | Product requirements | yes |
+| `docs/design.md` | Technical design and project setup | yes |
+| `docs/runbook.md` | Build and deploy by hand, step by step, without AI | no, until the user decides |
+| `README.md` | The basics | yes |
+| `.agent/questions.md` | Questions for the user | no |
+| `.agent/tasks.md` | Task list, approved by the user | no |
+| `.agent/done-checklist.md` | What "done" means, approved by the user | no |
+| `.agent/worklog.md` | What was done, usage, model switches, issues | no |
+| `.agent/retro.md` | Retrospective after every module | no |
+| `.agent/plans/` | Plan for the next stage, written whenever work stops | no |
+| `.agent/reviews/` | Reviewer findings per task and round | no |
+| `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
+
+## Git
+- One branch per task, named after it (for example `t-03-health-endpoint`), made from `main`.
+- Small commits, one module at a time. No mega-branches or commits with thousands of lines.
+- The pre-commit hook scans for secrets and runs `scripts/check.sh`. Fix what it reports.
+
+## Models
+- Sonnet: clear-spec implementation, tests, routine edits and refactors, reviews, loops.
+- Opus: design and architecture, deep debugging, ambiguous or high-stakes problems.
+- Every switch to Opus is written in the work log with the reason.
+
+## How to work here
+- Designing with the user: the `designer` skill (in a session on Opus).
+- Running the build loop: the `agent-loop` skill (the user starts it).

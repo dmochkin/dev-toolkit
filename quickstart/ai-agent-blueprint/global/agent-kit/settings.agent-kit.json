@@ -1,0 +1,36 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/session-guard.sh" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/bash-guard.sh" } ] },
+      { "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/file-guard.sh" } ] },
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/usage-gate.sh" } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "mcp__ccd_session_mgmt__get_usage", "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/usage-recorder.sh" } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/resume-gate.sh" } ] }
+    ],
+    "Notification": [
+      { "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/notify-hook.sh" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "bash ~/.claude/agent-kit/hooks/notify-hook.sh" } ] }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(gh pr:*)",
+      "Bash(sudo:*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(**/.env)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.claude/agent-kit/**)"
+    ]
+  }
+}

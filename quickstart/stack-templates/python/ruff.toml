@@ -1,0 +1,17 @@
+# Base lint and format config for Python projects.
+# Copy into the project's repo root; update it only on stack migration days.
+
+required-version = "==0.17.6"
+target-version = "py315"
+
+# PEP 8: code lines up to 79 characters, comments and docstrings up to 72.
+line-length = 79
+
+[lint]
+# Ruff's default rules, plus: import sorting, naming, pyupgrade, bugbear,
+# pytest style, and the PEP 8 line length checks for code (E501) and for
+# comments and docstrings (W505).
+extend-select = ["I", "N", "UP", "B", "PT", "E501", "W505"]
+
+[lint.pycodestyle]
+max-doc-length = 72

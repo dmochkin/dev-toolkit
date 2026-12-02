@@ -1,0 +1,25 @@
+# Task list
+
+Built with the user from docs/prd.md and docs/design.md. No work starts until the user
+has approved this list AND the done checklist (set both lines below to "yes").
+
+Approved by user: no
+Approved on:
+
+Rules:
+- One module per task, small enough for a short review. One branch per task.
+- A task lists what it depends on, so blocked work can be skipped while other work continues.
+- Status is one of: todo, in progress, in review, waiting for user, done.
+
+Format:
+
+```
+## T-01 · Project skeleton
+- Module: setup
+- Branch: t-01-project-skeleton
+- Depends on: nothing
+- Status: todo
+- Description: what to build, in a few lines, pointing to the design doc section.
+```
+
+## Tasks
