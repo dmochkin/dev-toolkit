@@ -112,16 +112,18 @@ bash_call() { jq -nc --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}
 tool_call() { jq -nc --arg t "$1" '{tool_name: $t, tool_input: {}}'; }
 agent_call() { jq -nc --arg a "$1" '{tool_name: "Agent", tool_input: {subagent_type: $a, prompt: "x"}}'; }
 
+# The guard reads the real clock (no date override), so its "today" here is the real date.
+guard_today=$(date +%Y-%m-%d)
 for allowed in "$toolkit/rules/coding-style.md" "$toolkit/management/projects.md" \
                "$toolkit/management/discarded-rules.md" "$toolkit/quickstart/stack-templates/python/ruff.toml" \
-               "$toolkit/management/recommendations/2026-12-02-recommendations.md" \
+               "$toolkit/management/recommendations/$guard_today-recommendations.md" \
                "$app/.agent/rules/coding-style.md" "$app/.agent/rules-incoming/coding-style.md" \
                "rules/user-decisions.md" "../app/.agent/rules/user-decisions.md"; do
   check "write allowed: ${allowed#"$sandbox"/}" allow "$(guard_decision "$(write_call "$allowed")")"
 done
 ln -s "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/rules/link-to-guard.md"
-for denied in "$toolkit/management/recommendations/2026-12-01-recommendations.md" \
-              "$toolkit/management/recommendations/old/2026-12-02-x.md" \
+for denied in "$toolkit/management/recommendations/2000-01-01-recommendations.md" \
+              "$toolkit/management/recommendations/old/$guard_today-x.md" \
               "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/.claude/skills/manager/SKILL.md" \
               "$toolkit/quickstart/ai-agent-blueprint/global/install.sh" "$toolkit/docs/design.md" \
               "$toolkit/README.md" "$app/src/main.py" "$app/.agent/to-manager/status.md" "$app/README.md" \
