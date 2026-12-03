@@ -534,8 +534,12 @@ These kit changes came from this design. All of them are in the kit and covered 
   pull request the user merges on GitHub.
 - The build loop runs the project's `scripts/check-branch-protection.sh` before any task
   (UD-10). Through read-only `gh api` calls, it checks that `main` takes changes only
-  through pull requests, blocks force pushes and cannot be deleted, from classic branch
-  protection or a ruleset. With no remote, `gh` missing or not logged in, or protection off,
+  through pull requests, requires the `checks` CI job, blocks force pushes and cannot be
+  deleted, from classic branch protection or a ruleset. Only protection that binds the
+  user counts, since agents use the user's credentials: classic protection with "Do not
+  allow bypassing the above settings" (`enforce_admins`), or a ruleset GitHub reports the
+  user can never bypass (`current_user_can_bypass` is `never`). Private repositories need
+  a paid GitHub plan for this; the user has GitHub Pro. With no remote, `gh` missing or not logged in, or protection off,
   it stops the loop and says what is missing. `setup-project.sh` runs it with `--setup`,
   where no remote yet is fine. The agent runs only the script, so the guard needs no change.
 - The guards are a safety net, not a guarantee: a command can always be spelled in a way no

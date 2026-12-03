@@ -194,7 +194,7 @@ case "$1" in
   auth) exit "$(cat "$FAKE_GH_DIR/auth" 2>/dev/null || echo 0)" ;;
   api)
     echo "$2" >> "$FAKE_GH_DIR/calls"
-    case "$2" in */rules/branches/*) answer=rules ;; */protection) answer=protection ;; *) exit 9 ;; esac
+    case "$2" in */rules/branches/*) answer=rules ;; */protection) answer=protection ;; */rulesets/*) answer=ruleset ;; *) exit 9 ;; esac
     cat "$FAKE_GH_DIR/$answer"
     exit "$(cat "$FAKE_GH_DIR/$answer.status" 2>/dev/null || echo 0)" ;;
 esac
@@ -206,12 +206,17 @@ git init -q -b main "$bp_repo"
 mkdir -p "$bp_repo/scripts"
 cp "$template/scripts/check-branch-protection.sh" "$bp_repo/scripts/"
 git -C "$bp_repo" config remote.origin.pushurl no_push
-fake_answers() { # auth-exit rules-body rules-exit protection-body protection-exit
+fake_answers() { # auth-exit rules-body rules-exit protection-body protection-exit [ruleset-body]
   rm -f "$fake_gh_dir"/*
   echo "$1" > "$fake_gh_dir/auth"
   printf '%s' "$2" > "$fake_gh_dir/rules"; echo "$3" > "$fake_gh_dir/rules.status"
   printf '%s' "$4" > "$fake_gh_dir/protection"; echo "$5" > "$fake_gh_dir/protection.status"
+  printf '%s' "${6:-{\"name\":\"main\",\"current_user_can_bypass\":\"never\"}}" > "$fake_gh_dir/ruleset"
 }
+# A ruleset (id 7) with all four rules, and the same as classic protection that binds admins.
+ruleset_rules='[{"type":"pull_request","ruleset_id":7},{"type":"non_fast_forward","ruleset_id":7},{"type":"deletion","ruleset_id":7},{"type":"required_status_checks","ruleset_id":7,"parameters":{"required_status_checks":[{"context":"checks"}]}}]'
+not_protected='{"message":"Branch not protected"}
+gh: Branch not protected (HTTP 404)'
 protection_check() { # prints the exit code, then the output
   local output status
   output=$(cd "$bp_repo" && PATH="$fake_bin:$PATH" FAKE_GH_DIR="$fake_gh_dir" bash scripts/check-branch-protection.sh "$@" 2>&1)
@@ -234,7 +239,7 @@ check "not GitHub: refuses" 1 "$(exit_of "$result")"
 check "not GitHub: says so" yes "$(says "$result" 'not a GitHub repository')"
 
 git -C "$bp_repo" remote set-url origin git@github.com:someone/app.git
-classic_protected='{"required_pull_request_reviews":{"required_approving_review_count":0},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false}}'
+classic_protected='{"required_pull_request_reviews":{"required_approving_review_count":0},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false},"enforce_admins":{"enabled":true},"required_status_checks":{"contexts":["checks"]}}'
 fake_answers 0 '[]' 0 "$classic_protected" 0
 result=$(protection_check)
 check "classic protection: passes" 0 "$(exit_of "$result")"
@@ -242,19 +247,44 @@ check "classic protection: names the repository from an ssh URL" yes "$(says "$r
 check "the check only reads (no method, no fields)" "" "$(grep -E -- '-X|--method|-f|-F' "$fake_gh_dir/calls")"
 
 git -C "$bp_repo" remote set-url origin https://github.com/someone/app.git
-fake_answers 0 '[{"type":"pull_request"},{"type":"non_fast_forward"},{"type":"deletion"}]' 0 '{"message":"Branch not protected"}
-gh: Branch not protected (HTTP 404)' 1
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1
 result=$(protection_check)
 check "ruleset protection: passes" 0 "$(exit_of "$result")"
 check "ruleset protection: names the repository from an https URL" yes "$(says "$result" 'someone/app')"
+check "ruleset protection: reads the ruleset's bypass" yes "$(grep -q 'repos/someone/app/rulesets/7' "$fake_gh_dir/calls" && echo yes || echo no)"
+
+# N2: protection the user (the admin) can bypass does not count.
+fake_answers 0 '[]' 0 "$(jq -c '.enforce_admins.enabled = false' <<<"$classic_protected")" 0
+result=$(protection_check)
+check "N2: classic, admins may bypass: refuses" 1 "$(exit_of "$result")"
+check "N2: classic, admins may bypass: says how to fix" yes "$(says "$result" 'Do not allow bypassing the above settings')"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 '{"name":"main","current_user_can_bypass":"always"}'
+result=$(protection_check)
+check "N2: ruleset you can bypass: refuses" 1 "$(exit_of "$result")"
+check "N2: ruleset you can bypass: names it" yes "$(says "$result" 'you can bypass them: main (7)')"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 '{"name":"main","current_user_can_bypass":"pull_requests_only"}'
+check "N2: ruleset bypass for pull requests: refuses" 1 "$(exit_of "$(protection_check)")"
+fake_answers 0 '[]' 0 "$(jq -c 'del(.required_status_checks)' <<<"$classic_protected")" 0
+result=$(protection_check)
+check "N2: no required check: refuses" 1 "$(exit_of "$result")"
+check "N2: no required check: says only that" yes "$(says "$result" 'not protected enough: the "checks" job must be a required status check.')"
+fake_answers 0 '[]' 0 "$(jq -c '.required_status_checks = {"contexts":[],"checks":[{"context":"checks","app_id":15368}]}' <<<"$classic_protected")" 0
+check "N2: required check in the newer checks list: passes" 0 "$(exit_of "$(protection_check)")"
+fake_answers 0 "$(jq -c 'map(select(.type != "required_status_checks"))' <<<"$ruleset_rules")" 0 "$not_protected" 1
+check "N2: ruleset without the required check: refuses" 1 "$(exit_of "$(protection_check)")"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 'gh: Not Found (HTTP 404)'
+echo 1 > "$fake_gh_dir/ruleset.status"
+result=$(protection_check)
+check "N2: ruleset unreadable: refuses" 1 "$(exit_of "$result")"
+check "N2: ruleset unreadable: passes on gh's reason" yes "$(says "$result" 'could not read ruleset 7')"
 
 fake_answers 0 '[]' 0 'gh: Branch not protected (HTTP 404)' 1
 result=$(protection_check)
 check "unprotected: refuses" 1 "$(exit_of "$result")"
-check "unprotected: names every missing part" yes "$(says "$result" 'pull request; force pushes must be blocked; main must not be deletable')"
+check "unprotected: names every missing part" yes "$(says "$result" 'pull request; force pushes must be blocked; main must not be deletable; the "checks" job must be a required status check')"
 check "unprotected, setup: still refuses once there is a remote" 1 "$(exit_of "$(protection_check --setup)")"
 
-fake_answers 0 '[{"type":"pull_request"}]' 0 '{"required_pull_request_reviews":null,"allow_force_pushes":{"enabled":true},"allow_deletions":{"enabled":false}}' 0
+fake_answers 0 "$(jq -c 'map(select(.type != "non_fast_forward"))' <<<"$ruleset_rules")" 0 "$(jq -c '.allow_force_pushes.enabled = true | .required_pull_request_reviews = null' <<<"$classic_protected")" 0
 result=$(protection_check)
 check "force pushes allowed: refuses" 1 "$(exit_of "$result")"
 check "force pushes allowed: says only that" yes "$(says "$result" 'not protected enough: force pushes must be blocked.')"

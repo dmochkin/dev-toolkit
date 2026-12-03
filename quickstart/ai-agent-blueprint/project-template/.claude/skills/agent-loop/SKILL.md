@@ -22,8 +22,8 @@ Suggested session model: Sonnet (this is routine coordination).
    merged by the user: set it to `done`. If the user says they merged a task another way
    (for example a squash merge, which this check cannot see), set it to `done` on their word.
 6. Run `bash scripts/check-branch-protection.sh`. It checks on GitHub that `main` takes
-   changes only through pull requests, blocks force pushes and cannot be deleted. If it
-   fails: STOP. Tell the user what it says is missing (UD-10). No task starts until it passes.
+   changes only through pull requests, requires the `checks` job, blocks force pushes and
+   cannot be deleted, for admins too. If it fails: STOP. Tell the user what it says is missing (UD-10). No task starts until it passes.
 
 ## 1. Readiness check (first run on a project, and whenever setup changed)
 Run the `coder` agent with: "Readiness check for the task list. Do not build."

@@ -54,10 +54,16 @@ The project gets `.github/workflows/checks.yml`, which runs the secret scan and
 language and tools to it during design.
 
 Before the build starts, turn on branch protection for `main` on GitHub (a branch protection
-rule or a ruleset): require a pull request before merging, block force pushes, block
-deletion, and require the "checks" job. The build loop runs
-`scripts/check-branch-protection.sh` before any task and refuses to start until `main` is
-protected (UD-10). It reads the protection through `gh`, so install the GitHub CLI and run
+rule or a ruleset): require a pull request before merging, require the "checks" status
+check, block force pushes and block deletion. It must bind you too, because agents use your
+git credentials and you are the admin: in a branch protection rule, turn on "Do not allow
+bypassing the above settings"; in a ruleset, leave yourself and your roles off the bypass
+list. The build loop runs `scripts/check-branch-protection.sh` before any task and refuses
+to start until `main` is protected that way (UD-10).
+
+A private repository needs a paid GitHub plan (Pro or above) for branch protection; on
+GitHub Free only public repositories have it. The kit depends on that plan for private
+projects. It reads the protection through `gh`, so install the GitHub CLI and run
 `gh auth login` once. Setup with no remote yet only says the check is pending.
 
 ### 2. Design the project

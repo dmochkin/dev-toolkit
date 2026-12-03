@@ -113,12 +113,17 @@ on Linux, and all tests run on Linux in CI.
 
 The user sets up branch protection on `main` before any work starts in a repository, and the
 kit enforces it: changes reach `main` only through a pull request the user merges on GitHub,
-force pushes are blocked, and `main` cannot be deleted.
+the `checks` CI job must pass, force pushes are blocked, and `main` cannot be deleted. The
+protection binds the user too (no admin bypass), because agents use the user's git
+credentials.
 
 - The build loop runs `scripts/check-branch-protection.sh` before any task. If protection
   is off, or cannot be read (no remote, `gh` missing or not logged in), it stops and says
   what is missing. Setup with no remote yet is fine; the first task is not.
 - Because the check enforces it, reviews do not raise a missing branch protection as a risk.
+- Private repositories need a paid GitHub plan (Pro or above) for branch protection. The
+  user has GitHub Pro (confirmed 2026-12-03), already paid, so this costs nothing extra
+  (UD-01); some projects are private, some public.
 - A local check that refuses changes to `main` is optional. The kit's hooks refuse the
   common ways; branch protection is the guarantee.
 - Decided: 2026-12-02.
