@@ -50,7 +50,9 @@ while IFS= read -r line; do
   fi
 done < "$template_folder/gitignore.template"
 
-mkdir -p "$project_folder/.agent/state" "$project_folder/.agent/reviews" "$project_folder/.agent/plans"
+mkdir -p "$project_folder/.agent/state" "$project_folder/.agent/reviewer-reports" \
+  "$project_folder/.agent/plans" "$project_folder/.agent/rules" \
+  "$project_folder/.agent/to-manager/daily-reviews"
 chmod +x "$project_folder/.githooks/pre-commit" "$project_folder"/scripts/*.sh "$project_folder/.claude/hooks/"*.sh
 
 cd "$project_folder"

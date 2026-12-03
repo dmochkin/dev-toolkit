@@ -15,14 +15,17 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 - Show each document to the user and get their explicit approval before moving on.
 
 ## Steps
-1. **PRD** (`docs/prd.md`): problem, goals, not in scope, users, numbered requirements,
+1. Set `.agent/to-manager/status.md` to `designing`, with today's date.
+   **PRD** (`docs/prd.md`): problem, goals, not in scope, users, numbered requirements,
    success measures.
 2. **Design** (`docs/design.md`): overview, architecture, modules in build order, interfaces,
    data, error handling, what to test.
 3. **Project setup**, worked out with the user and written in the design doc:
    - repository (GitHub URL, `main` as default branch; the user pushes),
    - test and production environments,
-   - software to install (the user approves each install),
+   - software to install (the user approves each install), each with an exact version:
+     ask the user, who answers from dev-toolkit's stack list or drafts a new version,
+   - which dev-toolkit stack templates to copy into the project: ask the user,
    - secrets the app needs and where the USER keeps them (never readable by agents),
    - the test and lint command: put it in `scripts/check.sh` together with the user,
    - how to run it locally.
@@ -35,7 +38,8 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
    build both with the user from the PRD and design. One module per task, small enough for a
    short review, with dependencies. The user sets "Approved by user: yes" (or tells you to).
 7. Tell the user the design is ready and that they start the build with the `agent-loop` skill
-   when they want. Do not start it yourself.
+   when they want. Do not start it yourself. Set `.agent/to-manager/status.md` to
+   `ready to build`, with today's date.
 
 ## Changing an approved design
 Mark what changes, why, and which tasks it affects. The user approves the change; then update

@@ -33,6 +33,15 @@ if command_matches "${starts_command}gh[[:space:]]+api[[:space:]].*(pulls|merge)
   deny_tool_call "Agent kit: pull request API calls are not allowed. The user handles pull requests."
 fi
 
+# --- Local main: it changes only through a pull request the user merges on GitHub.
+current_branch=$(git -C "${CLAUDE_PROJECT_DIR:-.}" branch --show-current 2>/dev/null)
+if [ "$current_branch" = "main" ]; then
+  if command_matches "${starts_command}git${git_options}[[:space:]]+(commit|merge|rebase|cherry-pick)${ends_word}" \
+     || command_matches "${starts_command}git${git_options}[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard${ends_word}"; then
+    deny_tool_call "Agent kit: main changes only through a pull request the user merges. Work on a task branch."
+  fi
+fi
+
 # --- Git hooks: the pre-commit hook (secret scan + tests) must always run.
 if command_matches "${starts_command}git${git_options}[[:space:]]+commit([[:space:]].*)?[[:space:]](--no-verify|-[a-zA-Z]*n[a-zA-Z]*)${ends_word}" \
    || command_matches "${starts_command}git${git_options}[[:space:]]+config([[:space:]].*)?[[:space:]]core\.hooksPath" \

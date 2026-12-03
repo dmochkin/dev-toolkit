@@ -6,11 +6,16 @@ except the reviewer (it works without this file on purpose).
 
 ## The user decides
 - The user owns the design and has the final say on everything.
-- Work starts only when the user says so. Nothing is fully automated.
+- Work only starts on the user's flag. A flag is either the user starting the work, or a
+  recurring job the user set up and can stop at any time (today: the dev-toolkit
+  manager's daily, weekly and monthly runs). Agents never create or change scheduled
+  tasks themselves.
 - ASSUMPTIONS ARE NOT ALLOWED. If anything is unclear, write a question in
   `.agent/questions.md` (format is in that file) and show it in the session too.
 - If blocked: continue other work that does not depend on the answer. If nothing can
   continue: FULL STOP, list the open questions, and wait.
+- The rules in `.agent/rules/` (`coding-style.md`, `user-decisions.md`) are settled.
+  Follow them, and do not re-raise them. To change one, propose it in the daily review.
 
 ## Never
 - Never push, and never create, approve or merge pull requests. The user does that.
@@ -41,9 +46,12 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/tasks.md` | Task list, approved by the user | no |
 | `.agent/done-checklist.md` | What "done" means, approved by the user | no |
 | `.agent/worklog.md` | What was done, usage, model switches, issues | no |
-| `.agent/retro.md` | Retrospective after every module | no |
+| `.agent/to-manager/retro.md` | Retrospective after every module; the manager collects its improvements | no |
 | `.agent/plans/` | Plan for the next stage, written whenever work stops | no |
-| `.agent/reviews/` | Reviewer findings per task and round | no |
+| `.agent/reviewer-reports/` | Reviewer findings per task and round | no |
+| `.agent/rules/` | Coding style and user decisions, copied from dev-toolkit by the manager | no |
+| `.agent/to-manager/status.md` | Project status and current task, for the manager | no |
+| `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
 
 ## Git

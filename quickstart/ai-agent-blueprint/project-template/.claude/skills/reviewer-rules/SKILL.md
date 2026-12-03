@@ -15,8 +15,12 @@ commit message, and you must not look for them: the code has to explain itself.
 - Review the diff and the files it touches. Read other application files only when you need
   them to judge something, and say which ones you read.
 - Review the tests the same way as the code.
-- Never read `docs/`, `.agent/`, `.claude/`, `README.md`, `CLAUDE.md`, git history or commit
-  messages. A hook blocks this; do not try to get around it.
+- Read `.agent/rules/coding-style.md` and `.agent/rules/user-decisions.md` with the Read
+  tool, and judge the code against them. A finding that breaks a rule names it
+  ("breaks rule 2.1").
+- Never read anything else in `.agent/`, nor `docs/`, `.claude/`, `README.md`,
+  `CLAUDE.md`, git history or commit messages. A hook blocks this; do not try to get
+  around it.
 
 ## The rule
 CODE MUST BE READABLE WITHOUT ITS COMMENTS. Read the code as if the comments were not there.

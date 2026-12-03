@@ -28,6 +28,7 @@ blocks. If none can start: FULL STOP (section 6).
 
 1. Read usage again. Write the starting numbers down for the work log.
 2. `git checkout main`, then `git checkout -b <task branch>`. Set the task to `in progress`.
+   Set `.agent/to-manager/status.md` to `building`, current task T-xx with its name.
 3. Run the `coder` agent: "Build task T-xx on branch <branch>." Give it the task text.
 4. Read its report:
    - `ESCALATE: <reason>`: rerun the task with `coder-opus`, giving it the reason. Log the
@@ -45,7 +46,7 @@ blocks. If none can start: FULL STOP (section 6).
 ## 3. Review loop
 1. Run the `reviewer` agent (Sonnet): "Review the current branch." Pass NOTHING about the
    design, the task or the commit messages: the reviewer must judge the code alone.
-2. Save its report to `.agent/reviews/<task>-round-<n>.md`.
+2. Save its report to `.agent/reviewer-reports/<task>-round-<n>.md`.
 3. Compare its "How I understand the change" with the intent. If it misunderstood the code,
    that is a clarity problem: treat it as a finding.
 4. `CHANGES NEEDED`: run the `coder` with the findings ("Fix these review findings on branch
@@ -62,6 +63,7 @@ blocks. If none can start: FULL STOP (section 6).
   1. Let the current step finish (do not cut an agent off half way). Make sure work is committed.
   2. Write a plan to `.agent/plans/YYYY-MM-DD-HHMM.md` (see `.agent/plans/README.md`).
   3. Run `bash ~/.claude/agent-kit/pause.sh "usage wrap-up"`. It prints the earliest resume time.
+     Set `.agent/to-manager/status.md` to `paused`.
   4. Set a one-time wake-up with `CronCreate` for one minute after that reset time, with the
      prompt exactly `AGENT-KIT-AUTO-RESUME`. (Closing the session cancels it; that is fine.)
   5. Tell the user: usage, what is done, what is next, and ALL open questions in one list.
@@ -78,9 +80,15 @@ Whenever work stops (wrap-up, waiting for review, full stop on questions, end of
 - Show the user ALL open questions together, so they can answer them at once
   (from the phone or the Mac).
 - Say exactly what is waiting for them.
+- Set `.agent/to-manager/status.md`: `waiting for review`, `waiting for user` or `done`,
+  with today's date.
+- For each task worked on today, write or update
+  `.agent/to-manager/daily-reviews/review-[task id]-[task name]-[yyyymmdd].md`
+  (id and name lowercase, spaces and dashes removed): style corrections from the user's
+  review, stack changes, kit problems, and rules worth adding.
 
 ## 7. Retrospective (after each module)
-With the user, add to `.agent/retro.md`: went well, did not go well, improvements, and an
+With the user, add to `.agent/to-manager/retro.md`: went well, did not go well, improvements, and an
 action plan. Include the numbers (review rounds, final-pass findings, usage, questions) and
 how the reviewer setup worked. Agree the actions before the next module starts.
 
