@@ -15,6 +15,7 @@ are git-ignored.
 | `management/stack.md` | Pick the exact version of every tool, package and base image. Git-ignored; `stack-sample.md` shows its layout. |
 | `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
+| `quickstart/ai-agent-blueprint/tests/` | Test the kit's hooks, installer and project template after any kit change: `bash quickstart/ai-agent-blueprint/tests/test-hooks.sh` and `bash quickstart/ai-agent-blueprint/tests/test-template.sh`. They use throwaway folders, never your real `~/.claude`. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
 | `.claude/skills/manager/` | Run the manager agent (written, not run yet). |
 | `docs/design.md` | How dev-toolkit works, including the manager agent. |
