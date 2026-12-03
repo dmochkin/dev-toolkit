@@ -182,6 +182,110 @@ check "the script itself is not a test" "R-01:" "$(cd "$project" && bash scripts
 check "loop runs the spec check" yes "$(grep -q 'bash scripts/requirement-tests.sh <the task' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
 check "tasks list their requirements" yes "$(grep -q '^- Requirements: R-01' "$project/.agent/tasks.md" && echo yes || echo no)"
 
+echo "== branch protection check"
+# A stand-in for gh answers from files: auth (exit code of gh auth status), and for each API
+# path a body file and an optional .status file (exit code), named after the path's last part.
+fake_gh_dir="$work_folder/fake-gh"
+fake_bin="$work_folder/fake-bin"
+mkdir -p "$fake_gh_dir" "$fake_bin"
+cat > "$fake_bin/gh" <<'FAKE_GH'
+#!/bin/bash
+case "$1" in
+  auth) exit "$(cat "$FAKE_GH_DIR/auth" 2>/dev/null || echo 0)" ;;
+  api)
+    echo "$2" >> "$FAKE_GH_DIR/calls"
+    case "$2" in */rules/branches/*) answer=rules ;; */protection) answer=protection ;; *) exit 9 ;; esac
+    cat "$FAKE_GH_DIR/$answer"
+    exit "$(cat "$FAKE_GH_DIR/$answer.status" 2>/dev/null || echo 0)" ;;
+esac
+exit 9
+FAKE_GH
+chmod +x "$fake_bin/gh"
+bp_repo="$work_folder/bp-repo"
+git init -q -b main "$bp_repo"
+mkdir -p "$bp_repo/scripts"
+cp "$template/scripts/check-branch-protection.sh" "$bp_repo/scripts/"
+git -C "$bp_repo" config remote.origin.pushurl no_push
+fake_answers() { # auth-exit rules-body rules-exit protection-body protection-exit
+  rm -f "$fake_gh_dir"/*
+  echo "$1" > "$fake_gh_dir/auth"
+  printf '%s' "$2" > "$fake_gh_dir/rules"; echo "$3" > "$fake_gh_dir/rules.status"
+  printf '%s' "$4" > "$fake_gh_dir/protection"; echo "$5" > "$fake_gh_dir/protection.status"
+}
+protection_check() { # prints the exit code, then the output
+  local output status
+  output=$(cd "$bp_repo" && PATH="$fake_bin:$PATH" FAKE_GH_DIR="$fake_gh_dir" bash scripts/check-branch-protection.sh "$@" 2>&1)
+  status=$?
+  printf '%s\n%s' "$status" "$output"
+}
+exit_of() { head -n 1 <<<"$1"; }
+says() { grep -q -- "$2" <<<"$1" && echo yes || echo no; }
+
+result=$(protection_check --setup)
+check "no remote, setup: passes" 0 "$(exit_of "$result")"
+check "no remote, setup: says it is not checked yet" yes "$(says "$result" 'not checked yet')"
+result=$(protection_check)
+check "no remote, first task: refuses" 1 "$(exit_of "$result")"
+check "no remote, first task: says the remote is missing" yes "$(says "$result" 'has no remote')"
+
+git -C "$bp_repo" remote set-url origin https://gitlab.com/someone/app.git
+result=$(protection_check)
+check "not GitHub: refuses" 1 "$(exit_of "$result")"
+check "not GitHub: says so" yes "$(says "$result" 'not a GitHub repository')"
+
+git -C "$bp_repo" remote set-url origin git@github.com:someone/app.git
+classic_protected='{"required_pull_request_reviews":{"required_approving_review_count":0},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false}}'
+fake_answers 0 '[]' 0 "$classic_protected" 0
+result=$(protection_check)
+check "classic protection: passes" 0 "$(exit_of "$result")"
+check "classic protection: names the repository from an ssh URL" yes "$(says "$result" 'main in someone/app is protected')"
+check "the check only reads (no method, no fields)" "" "$(grep -E -- '-X|--method|-f|-F' "$fake_gh_dir/calls")"
+
+git -C "$bp_repo" remote set-url origin https://github.com/someone/app.git
+fake_answers 0 '[{"type":"pull_request"},{"type":"non_fast_forward"},{"type":"deletion"}]' 0 '{"message":"Branch not protected"}
+gh: Branch not protected (HTTP 404)' 1
+result=$(protection_check)
+check "ruleset protection: passes" 0 "$(exit_of "$result")"
+check "ruleset protection: names the repository from an https URL" yes "$(says "$result" 'someone/app')"
+
+fake_answers 0 '[]' 0 'gh: Branch not protected (HTTP 404)' 1
+result=$(protection_check)
+check "unprotected: refuses" 1 "$(exit_of "$result")"
+check "unprotected: names every missing part" yes "$(says "$result" 'pull request; force pushes must be blocked; main must not be deletable')"
+check "unprotected, setup: still refuses once there is a remote" 1 "$(exit_of "$(protection_check --setup)")"
+
+fake_answers 0 '[{"type":"pull_request"}]' 0 '{"required_pull_request_reviews":null,"allow_force_pushes":{"enabled":true},"allow_deletions":{"enabled":false}}' 0
+result=$(protection_check)
+check "force pushes allowed: refuses" 1 "$(exit_of "$result")"
+check "force pushes allowed: says only that" yes "$(says "$result" 'not protected enough: force pushes must be blocked.')"
+
+fake_answers 0 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)' 1 '' 1
+result=$(protection_check)
+check "cannot read the rules: refuses" 1 "$(exit_of "$result")"
+check "cannot read the rules: passes on gh's reason" yes "$(says "$result" 'Upgrade to GitHub Pro')"
+
+fake_answers 0 '[]' 0 'gh: Must have admin rights to Repository. (HTTP 403)' 1
+result=$(protection_check)
+check "cannot read the protection: refuses" 1 "$(exit_of "$result")"
+check "cannot read the protection: passes on gh's reason" yes "$(says "$result" 'admin rights')"
+
+fake_answers 1 '[]' 0 "$classic_protected" 0
+result=$(protection_check)
+check "gh not logged in: refuses" 1 "$(exit_of "$result")"
+check "gh not logged in: says so" yes "$(says "$result" 'gh auth login')"
+
+no_gh_bin="$work_folder/no-gh-bin"
+mkdir -p "$no_gh_bin"
+for tool in git jq sed cat; do ln -s "$(command -v "$tool")" "$no_gh_bin/$tool"; done
+result=$(cd "$bp_repo" && PATH="$no_gh_bin" "$(command -v bash)" scripts/check-branch-protection.sh 2>&1; echo "exit $?")
+check "gh missing: refuses" yes "$(says "$result" 'exit 1')"
+check "gh missing: says gh is not installed" yes "$(says "$result" 'not installed')"
+
+check "loop runs the check before any task" yes "$(grep -q 'Run `bash scripts/check-branch-protection.sh`' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
+check "settings allow the check" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(bash scripts/check-branch-protection.sh)")] | length' "$project/.claude/settings.json")"
+check "setup reports the check" yes "$(grep -q 'Branch protection: not checked yet' <<<"$(bash "$template/setup-project.sh" "$work_folder/bp-setup")" && echo yes || echo no)"
+check "review diff names the check as a check file" yes "$(grep -q 'scripts/check-branch-protection.sh' "$project/scripts/review-diff.sh" && echo yes || echo no)"
+
 echo "== reviewer guard"
 guard_decision() {
   (cd "$project" && CLAUDE_PROJECT_DIR="$project" bash .claude/hooks/reviewer-guard.sh <<<"$1") \

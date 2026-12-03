@@ -97,6 +97,10 @@ echo "Pre-commit hook is on (git config core.hooksPath .githooks)."
 echo "Pushing to origin is off for agents (remote.origin.pushurl is no_push)."
 echo "  Add the remote:  git remote set-url origin <url>  (git remote add refuses now)"
 echo "  Push yourself:   git push \"\$(git remote get-url origin)\" <branch>"
+# Branch protection: with no remote yet this only says so; the agent loop refuses to start
+# a task until main is protected (UD-10). A remote that is not protected yet is reported,
+# not a failure, because the user may set it up after this script.
+bash scripts/check-branch-protection.sh --setup 2>&1 || true
 if [ ${#skipped[@]} -gt 0 ]; then
   echo "Skipped, because they already exist (merge by hand if needed):"
   printf '  %s\n' "${skipped[@]}"

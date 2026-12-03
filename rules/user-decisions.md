@@ -109,13 +109,18 @@ on Linux, and all tests run on Linux in CI.
 - Decided: 2026-12-02.
 - Reasons: the kit must be able to move to Linux, and CI runners are Linux.
 
-## UD-10. Branch protection is always on for main
+## UD-10. Branch protection on main, checked before work starts
 
-Every repository has branch protection on `main`: changes land only through a pull request
-the user merges on GitHub.
+The user sets up branch protection on `main` before any work starts in a repository, and the
+kit enforces it: changes reach `main` only through a pull request the user merges on GitHub,
+force pushes are blocked, and `main` cannot be deleted.
 
-- Reviews do not raise a missing branch protection as a risk; it is always on.
+- The build loop runs `scripts/check-branch-protection.sh` before any task. If protection
+  is off, or cannot be read (no remote, `gh` missing or not logged in), it stops and says
+  what is missing. Setup with no remote yet is fine; the first task is not.
+- Because the check enforces it, reviews do not raise a missing branch protection as a risk.
 - A local check that refuses changes to `main` is optional. The kit's hooks refuse the
   common ways; branch protection is the guarantee.
 - Decided: 2026-12-02.
-- Reason: GitHub enforces it for every client, which no local check can do.
+- Reason: GitHub enforces it for every client, which no local check can do; checking it
+  before work starts makes sure that guarantee is really there.

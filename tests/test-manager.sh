@@ -90,7 +90,7 @@ done
 decisions="$repo/rules/user-decisions.md"
 for decision in "UD-06. Rules are distributed by plain overwrite" "UD-07. Spec check by requirement ids" \
                 "UD-08. The weekly subscription check may stop all work" "UD-09. The kit runs on macOS and Linux" \
-                "UD-10. Branch protection is always on for main"; do
+                "UD-10. Branch protection on main, checked before work starts"; do
   check "decision recorded: $decision" yes "$(grep -qF "## $decision" "$decisions" && echo yes || echo no)"
 done
 check "every 2026-12-02 decision has a reason" 5 "$(awk '/^## UD-(06|07|08|09|10)\./ { id = $2 } id && /^- Reasons?:/ { n++; id = "" } END { print n }' "$decisions")"

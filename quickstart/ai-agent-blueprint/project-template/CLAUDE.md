@@ -58,6 +58,7 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
 | `scripts/requirement-tests.sh` | Spec check: lists the tests named after each PRD requirement id | yes |
+| `scripts/check-branch-protection.sh` | Checks that `main` is protected on GitHub; the build loop runs it before any task | yes |
 | `.github/workflows/checks.yml` | CI: the secret scan and `scripts/check.sh` again on every pull request | yes |
 
 ## Git
@@ -66,7 +67,7 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 - The pre-commit hook scans for secrets and runs `scripts/check.sh`. Fix what it reports.
   CI runs both again on every pull request.
 - A change to the files that check the code (`scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh`, `.github/workflows/`) needs the user's yes; a hook asks.
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `.github/workflows/`) needs the user's yes; a hook asks.
 - Pushing to `origin` fails on purpose (its push URL is `no_push`). The user pushes.
 
 ## Models

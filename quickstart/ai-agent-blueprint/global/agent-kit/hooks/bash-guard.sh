@@ -172,8 +172,8 @@ fi
 
 # --- Kit projects: the files that check the code. CI reruns them, so a weaker check is
 # the one way left to get bad code through; the user approves each change.
-if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(scripts/(check|scan-secrets|requirement-tests)\\.sh|\\.github/workflows)"; then
-  ask_user_first "Agent kit: this command changes a file that checks the code (scripts/check.sh, scan-secrets.sh, requirement-tests.sh or .github/workflows/). Approve only if you expect this change."
+if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(scripts/(check|scan-secrets|requirement-tests|check-branch-protection)\\.sh|\\.github/workflows)"; then
+  ask_user_first "Agent kit: this command changes a file that checks the code (scripts/check.sh, scan-secrets.sh, requirement-tests.sh, check-branch-protection.sh or .github/workflows/). Approve only if you expect this change."
 fi
 
 # --- Installs: allowed, but only after the user says yes.

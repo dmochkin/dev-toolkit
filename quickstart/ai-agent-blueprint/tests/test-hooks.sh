@@ -182,6 +182,7 @@ probe H15 ask "printf \"exit 0\\n\" > scripts/check.sh"
 probe H15 ask "sed -i.bak s/a/b/ scripts/scan-secrets.sh"
 probe H15 ask "rm scripts/requirement-tests.sh"
 probe H15 ask "echo x > .github/workflows/checks.yml"
+probe H15 ask "echo exit 0 > scripts/check-branch-protection.sh"
 probe H16 allow 'git commit -m "add -n flag to cli"'
 probe H16 allow "git commit -m 'skip -n when dry'"
 probe H16 allow 'git commit --message="use -n"'
@@ -274,7 +275,7 @@ ln -s "$project/.env" "$project/notes.txt"
 check "H13 deny: read .env through a link" deny "$(decision_of file-guard.sh "$(file_call Read "$project/notes.txt")")"
 check "H13 allow: write a source file through .." allow "$(decision_of file-guard.sh "$(file_call Write "$project/src/../lib/app.js")")"
 # H15: the files that check the code need the user's yes.
-for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh .github/workflows/checks.yml; do
+for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh .github/workflows/checks.yml; do
   check "H15 ask: write $check_file" ask "$(decision_of file-guard.sh "$(file_call Edit "$project/$check_file")")"
 done
 check "H15 allow: read scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Read "$project/scripts/check.sh")")"

@@ -518,7 +518,13 @@ These kit changes came from this design. All of them are in the kit and covered 
   resets and a `git pull` that is not `--ff-only` while a project is on `main`, or when the
   command itself switches to `main`. It refuses moving `main` from another branch
   (`branch -f`, `update-ref`, a fetch into `main`) anywhere. `main` changes only through a
-  pull request the user merges on GitHub, and branch protection is always on (UD-10).
+  pull request the user merges on GitHub.
+- The build loop runs the project's `scripts/check-branch-protection.sh` before any task
+  (UD-10). Through read-only `gh api` calls, it checks that `main` takes changes only
+  through pull requests, blocks force pushes and cannot be deleted, from classic branch
+  protection or a ruleset. With no remote, `gh` missing or not logged in, or protection off,
+  it stops the loop and says what is missing. `setup-project.sh` runs it with `--setup`,
+  where no remote yet is fine. The agent runs only the script, so the guard needs no change.
 - The guards are a safety net, not a guarantee: a command can always be spelled in a way no
   pattern foresees. The guarantees are elsewhere:
   - `setup-project.sh` sets a push URL that cannot work (`remote.origin.pushurl no_push`),
@@ -528,7 +534,8 @@ These kit changes came from this design. All of them are in the kit and covered 
   - `file-guard.sh` compares real paths (links followed, `..` gone), so
     `~/.claude/../.claude/agent-kit` is still the kit.
 - In a kit project, a change to `scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh` or `.github/workflows/` needs the user's yes, from both
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh` or
+  `.github/workflows/` needs the user's yes, from both
   guards, because a weaker check is the one way left to get bad code past CI.
 - `bash-guard.sh` also refuses: `git` and `gh` called by a path, git options with separate
   values (`--work-tree . push`), aliases, remote and push URL changes, `gh repo`
