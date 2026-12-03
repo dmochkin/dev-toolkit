@@ -25,8 +25,9 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
   approval: the "Re-proposed" count, `management/projects.md` and the factual columns of
   `management/stack.md`.
 - **Never** push, merge, commit on `main`, create scheduled tasks, read secrets, or use a
-  model that needs usage credits. Never assume: anything unclear becomes a question in this
-  run's file.
+  model that needs usage credits. Never assume: anything unclear becomes a question under
+  "Questions" in this run's file (section 6). Before asking, check the earlier files: if the
+  same question was answered, follow that answer; if it was struck through, do not ask it.
 - **Never fix a project.** A problem in a project is an item or a question for the user,
   never an edit outside `.agent/rules/`.
 - **Opus.** If something fails, if the same call or step repeats more than 3 times, or if
@@ -72,6 +73,19 @@ item:
 - **Unticked:** carry it into today's file, with "carried over from YYYY-MM-DD". Then mark
   it "carried over" in the file it came from, so it is carried only once.
 
+Then read the "Questions" section of every earlier file in `management/recommendations/`,
+of every kind. For each question:
+
+- **Ticked, with text after "Answer:", and not marked "answered":** act on the answer,
+  within the rules in section 0. If it needs something you may not do, such as moving a
+  folder or changing a project, put that under "To do" in today's file. If the answer is
+  unclear, ask a follow-up question that quotes it. Then add "answered YYYY-MM-DD" to the
+  question in its file.
+- **Ticked with no answer:** treat it as unticked.
+- **Struck through:** dismissed. Never ask it again.
+- **Unticked:** carry it into today's "Questions" with "carried over from YYYY-MM-DD", and
+  mark it "carried over" in its file, the same as an item.
+
 How to apply a ticked item:
 
 - **New rule or decision:** add it at the end of its section in `rules/coding-style.md`, or
@@ -82,8 +96,8 @@ How to apply a ticked item:
 - **New stack template:** copy the file from the project into
   `quickstart/stack-templates/<stack>/`, and list it in the "Stack templates" table of both
   `management/stack.md` and `management/stack-sample.md`.
-- **Kit item:** do not apply it. Move it to the "For the user" section of today's file.
-- **Pin item:** do not apply it: you never edit project code. Move it to "For the user" as
+- **Kit item:** do not apply it. Move it to "To do" in today's file.
+- **Pin item:** do not apply it: you never edit project code. Move it to "To do" as
   "Pass to <project>'s agents: pin <item> to <exact version>".
 - **Remove a missing project:** delete its section from `management/projects.md`.
 
@@ -199,8 +213,8 @@ line `Last release check: YYYY-MM-DD` under the "Versions" heading.
 Write the result in this run's release-check file: each item whose latest release changed,
 and each item whose release you could not find.
 
-On a daily run, if `Last release check` is more than 8 days old, flag it first under "For
-the user", so the user can run `/manager weekly` by hand.
+On a daily run, if `Last release check` is more than 8 days old, add it to "To do", so the
+user can run `/manager weekly` by hand.
 
 ## 4. End of every run
 
@@ -220,12 +234,33 @@ bash -c 'source "$HOME/.claude/agent-kit/lib/common.sh" && send_notification "de
 ```
 
 The phone message leaves the computer, so it holds only numbers, never project names: for
-example "Run done. 4 items wait for you."
+example "Run done. 2 questions and 4 items wait for you."
 
 ## 6. File formats
 
-Every file starts with its title and the usage line, and ends with "Model switches" if there
-were any. Leave out a section with nothing in it.
+Every file starts with its title and the usage line. Next come three sections, kept apart
+so the user finds what needs them without reading the rest (in the subscription-check file,
+after "Stop"). Then the file's own sections, and "Model switches" last if there were any.
+Leave out a section with nothing in it.
+
+- **Questions:** only what the user must answer. One checkbox and one "Answer:" line each.
+- **To do:** only what the user must do: kit items and pins to pass on, a missed release
+  check, project problems.
+- **Notes:** information only, nothing to answer or do.
+
+```markdown
+## Questions
+Write after "Answer:", then tick the box. Strike a question through to dismiss it.
+
+- [ ] <question> (from <project or step>)
+  Answer:
+
+## To do
+- <what the user must do, and where>
+
+## Notes
+- <information only>
+```
 
 ### Daily: `YYYY-MM-DD-recommendations.md`
 
@@ -236,8 +271,10 @@ Items sit under a heading for their kind, so the user can see what each one chan
 
 Usage at start: 5-hour 12%, weekly 30%.
 
-## For the user
-- Questions, kit items, pins to pass on, a missed release check, project problems.
+## Questions
+## To do
+## Notes
+<as above>
 
 ## Items
 
@@ -280,6 +317,11 @@ Usage at start: 5-hour 12%, weekly 30%.
 ## Stop
 <only when something moved outside the subscription: what changed, quote, URL>
 
+## Questions
+## To do
+## Notes
+<as above>
+
 ## Checked
 - <point>: covered. "<short quote>" (<URL>)
 ```
@@ -290,6 +332,11 @@ Usage at start: 5-hour 12%, weekly 30%.
 # Release check YYYY-MM-DD
 
 Usage at start: 5-hour 12%, weekly 30%.
+
+## Questions
+## To do
+## Notes
+<as above>
 
 ## New releases
 - <item>: <version in use> → <latest release> (released YYYY-MM-DD)

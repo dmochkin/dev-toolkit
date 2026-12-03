@@ -310,6 +310,14 @@ then, no project has `.agent/to-manager/`.
 - Unticked items carry over into the next daily file, once: the file they came from marks
   them "carried over". So nothing is lost and nothing is offered twice.
 - A struck-through item is rejected: it is dropped and never offered again.
+- Every file (the weekly ones too) opens with three separate sections, so the user does not
+  hunt for what needs them: **Questions** (to answer), **To do** (for the user to do: kit
+  items, pins to pass on, a missed check, project problems) and **Notes** (information
+  only).
+- A question has a checkbox and an "Answer:" line. The user writes the answer and ticks the
+  box. The next daily run acts on it within the manager's limits, puts anything it may not
+  do under "To do", and marks the question "answered". It never asks an answered or
+  struck-through question again. Unanswered questions carry over like unticked items.
 
 ### 2. Distribute
 
