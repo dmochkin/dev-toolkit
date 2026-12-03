@@ -141,8 +141,8 @@ For each proposal:
 
 For every managed project:
 
-1. If its status is `missing`, skip it. If its status is `building` or `paused`, skip it. List it under "Skipped distribution",
-   with the status, and move on. The next run retries.
+1. If its status is `missing`, `building` or `paused`, skip it. List it under "Skipped
+   distribution", with the status, and move on. The next run retries.
 2. Otherwise, merge `rules/coding-style.md` and `rules/user-decisions.md` into its
    `.agent/rules/` copies. A rule is one numbered item, matched by exact wording, never by
    number:
