@@ -10,6 +10,17 @@ project_uses_agent_kit() {
   [ -n "$CLAUDE_PROJECT_DIR" ] && [ -d "$CLAUDE_PROJECT_DIR/.agent" ]
 }
 
+# A session in dev-toolkit (or one of its worktrees), where the manager runs.
+# It has no .agent folder, but the usage gate applies to it too.
+session_is_dev_toolkit() {
+  [ -n "$CLAUDE_PROJECT_DIR" ] && [ -d "$DEV_TOOLKIT_DIR" ] || return 1
+  local session_dir toolkit_dir
+  session_dir=$(cd -P "$CLAUDE_PROJECT_DIR" 2>/dev/null && pwd) || return 1
+  toolkit_dir=$(cd -P "$DEV_TOOLKIT_DIR" && pwd)
+  case "$session_dir/" in "$toolkit_dir/"*) return 0 ;; esac
+  return 1
+}
+
 paused_state_file() {
   echo "$CLAUDE_PROJECT_DIR/.agent/state/paused.json"
 }

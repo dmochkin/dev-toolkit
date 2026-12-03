@@ -185,6 +185,27 @@ rm "$stop_file"
 check "STOP.md gone: work allowed again" allow "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 rm -f "$kit/state/usage.json"
 check "plain project not gated" allow "$(decision_of usage-gate.sh "$(bash_call "ls")" "$plain_project")"
+toolkit="$test_home/Developer/dev-toolkit"
+toolkit_worktree="$toolkit/.claude/worktrees/fix-1"
+mkdir -p "$toolkit_worktree"
+check "dev-toolkit, no reading: command refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit")"
+check "dev-toolkit worktree, no reading: command refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit_worktree")"
+check "dev-toolkit, no reading: usage tool allowed" allow "$(decision_of usage-gate.sh "$(tool_call mcp__ccd_session_mgmt__get_usage)" "$toolkit")"
+check "folder next to dev-toolkit not gated" allow "$(decision_of usage-gate.sh "$(bash_call "ls")" "$test_home/Developer/dev-toolkit-old")"
+set_usage 50 30 60 false
+check "dev-toolkit, 50%: command allowed" allow "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit")"
+set_usage 50 30 60 null
+: > "$AGENT_KIT_NOTIFY_LOG"
+check "dev-toolkit, extra usage unknown: refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit")"
+check "dev-toolkit, extra usage unknown: user told" 1 "$(wc -l < "$AGENT_KIT_NOTIFY_LOG" | tr -d ' ')"
+set_usage 30 81 10 false
+check "dev-toolkit, 81% weekly: refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit")"
+set_usage 79 10 10 false
+check "dev-toolkit, 79%: wrap-up note" note "$(decision_of usage-gate.sh "$(bash_call "ls")" "$toolkit")"
+check "dev-toolkit is never paused (no .agent made)" no "$([ -e "$toolkit/.agent" ] && echo yes || echo no)"
+set_usage 10 10 10 false
+check "dev-toolkit session start reports usage" note "$(decision_of session-guard.sh '{}' "$toolkit")"
+rm -f "$kit/state/usage.json"
 check "no reading: command refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 check "no reading: usage tool allowed" allow "$(decision_of usage-gate.sh "$(tool_call mcp__ccd_session_mgmt__get_usage)")"
 check "no reading: ToolSearch allowed" allow "$(decision_of usage-gate.sh "$(tool_call ToolSearch)")"

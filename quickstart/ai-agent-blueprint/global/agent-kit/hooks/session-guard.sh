@@ -32,7 +32,7 @@ for settings_file in "${settings_files[@]}"; do
   fi
 done
 
-if project_uses_agent_kit; then
+if project_uses_agent_kit || session_is_dev_toolkit; then
   usage=$(current_usage_percent)
   if [ "$usage" = "unknown" ]; then
     usage_text="unknown, so call $USAGE_TOOL_NAME (load it with ToolSearch) before anything else"

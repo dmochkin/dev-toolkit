@@ -27,6 +27,10 @@ USAGE_TOOL_NAME="mcp__ccd_session_mgmt__get_usage"
 # Where the latest usage reading is saved (usage is per account, so one file for all projects).
 USAGE_STATE_FILE="$HOME/.claude/agent-kit/state/usage.json"
 
+# dev-toolkit, where the manager runs. Its sessions are usage-gated like kit projects,
+# and its management/STOP.md stops all agent work.
+DEV_TOOLKIT_DIR="$HOME/Developer/dev-toolkit"
+
 # Optional phone notifications through ntfy.sh (free).
 # Put a private topic name in this file to turn them on; leave the file absent to keep them off.
 NTFY_TOPIC_FILE="$HOME/.claude/agent-kit/state/ntfy-topic"

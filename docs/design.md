@@ -28,9 +28,15 @@ dev-toolkit/
 ├── USER-AGENTS-STARTUP.md
 ├── .gitignore
 ├── .claude/
+│   ├── settings.json
+│   ├── agents/
+│   │   └── manager-opus.md
+│   ├── hooks/
+│   │   └── manager-guard.sh
 │   └── skills/
 │       └── manager/
-│           └── SKILL.md
+│           ├── SKILL.md
+│           └── scripts/
 ├── docs/
 │   └── design.md
 ├── rules/
@@ -43,11 +49,13 @@ dev-toolkit/
 │   ├── stack-sample.md
 │   ├── discarded-rules.md
 │   └── recommendations/     git-ignored
-└── quickstart/
-    ├── ai-agent-blueprint/
-    └── stack-templates/
-        └── python/
-            └── ruff.toml
+├── quickstart/
+│   ├── ai-agent-blueprint/
+│   └── stack-templates/
+│       └── python/
+│           └── ruff.toml
+└── tests/
+    └── test-manager.sh
 ```
 
 | Path | What it is | Why it is there |
@@ -55,7 +63,10 @@ dev-toolkit/
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
 | `.gitignore` | Keeps `management/recommendations/`, `management/projects.md`, `management/stack.md` and `management/STOP.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
-| `.claude/skills/manager/` | The manager agent's skill. | Claude Code finds a folder's skills under `.claude/skills/`. |
+| `.claude/skills/manager/` | The manager agent's skill, and `scripts/` with its mechanical jobs. | Claude Code finds a folder's skills under `.claude/skills/`. |
+| `.claude/hooks/manager-guard.sh` | The manager's guard: what it may write and run. | The skill and `manager-opus` load it from their frontmatter, so it runs only while the manager works. |
+| `.claude/agents/manager-opus.md` | The agent the manager hands a hard step to, on Opus, under the same guard. | Claude Code finds a folder's agents under `.claude/agents/`. |
+| `tests/test-manager.sh` | Tests for the manager's skill text, guard and scripts. | Run after any manager change, like the kit's tests. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
 | `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. |
@@ -284,14 +295,39 @@ until the user approves it.
 
 ### Runs
 
-- A run starts only if the 5-hour usage window is at 70% or below. Above that, it does not
-  start, so it is not cut off half way.
+- A run starts only if both the 5-hour and the weekly usage window are at 70% or below,
+  the reading is fresh and extra usage is off (`scripts/usage-ok.sh`). Above that, it does
+  not start, so it is not cut off half way.
+- The kit's usage gate applies to every session in dev-toolkit, as it does in kit projects:
+  no fresh usage reading or extra usage on means every tool is refused, and 80% is a hard
+  stop. dev-toolkit has no `.agent/` folder, so the gate refuses there but never pauses.
 - A run is all or nothing. If it stops before the end, the next run starts again from the
   beginning, so everything it writes is checked against the current state. A missed run
   needs no catch-up for the same reason: the next run reads the current state.
-- The manager commits to dev-toolkit on its own branch, `manager/YYYY-MM-DD`, made from
-  `main`, never on `main`. The user pushes the branch, opens a pull request, reviews it and
-  merges it on GitHub.
+- The manager commits to dev-toolkit on its own branch, never on `main`. The user pushes
+  the branch, opens a pull request, reviews it and merges it on GitHub.
+- At most one manager branch is open. `scripts/start-branch.sh` updates `main` with
+  `--ff-only`, then reuses the one `manager/*` branch whose pull request is not merged, or
+  makes `manager/YYYY-MM-DD` from `main`. With two open, it stops. A branch whose pull
+  request was squash-merged or closed counts as open until the user deletes it locally.
+
+### Guard
+
+The manager is the one agent that reaches outside its own folder, so its reach is enforced
+by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill and the
+`manager-opus` agent load it in their frontmatter, so it runs only while the manager works;
+the kit's global guards run as well.
+
+- File writes: only `rules/`, `management/` and `quickstart/stack-templates/` in dev-toolkit,
+  and `.agent/rules/` or `.agent/rules-incoming/` in a project. Paths are resolved first
+  (`..` and symlinks), so they cannot be dressed up. In `management/recommendations/`, only
+  this run's files, the ones named with today's date: earlier files are the user's record.
+- Bash: an allow-list. Reading commands (`ls`, `cat`, `grep`, `find` without `-exec` or
+  `-delete`, ...), safe git commands (status, log, show, diff, add, commit, checkout,
+  listing branches, `pull --ff-only`, fetch without a refspec), and the scripts in
+  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables.
+- Other tools: reading, searching, web search, the usage tool, and the `manager-opus` agent.
+  Scheduled tasks, other agents and every other tool are refused.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
 
@@ -329,8 +365,11 @@ until the user approves it.
 
 ### 2. Distribute
 
-- Copies every file in `rules/` into every project's `.agent/rules/`, under the same name.
-  `.agent/` is git-ignored in the projects, so the copies are not committed there.
+- Copies every file in `rules/` from dev-toolkit's `main` branch (`git show
+  main:rules/<file>`, in `scripts/distribute.sh`) into every project's `.agent/rules/`, under
+  the same name. Only what the user merged reaches projects: never the working tree, and
+  never a rule that waits in an open manager branch. `.agent/` is git-ignored in the
+  projects, so the copies are not committed there.
 - Targets: every project in `management/projects.md`. Later: an active / backlog / inactive
   pipeline, as one more field in `projects.md`.
 - dev-toolkit is always the master of the rules. Distribution is a plain overwrite, never a
