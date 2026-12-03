@@ -13,8 +13,9 @@ as a portfolio item, so it never holds secrets.
 
 The user owns the pipeline. Every change to dev-toolkit needs the user's approval; a change
 without it is not valid. The one exception is factual updates, which the manager agent makes
-without approval: the factual columns of `rules/stack.md`, and adding projects to and
-refreshing `management/projects.md` (see [Manager agent](#manager-agent)).
+without approval: the factual columns of `management/stack.md`, the "Re-proposed" count in
+`management/discarded-rules.md`, and adding projects to and refreshing
+`management/projects.md` (see [Manager agent](#manager-agent)).
 
 ## Structure
 
@@ -29,11 +30,11 @@ dev-toolkit/
 │   └── design.md
 ├── rules/
 │   ├── coding-style.md
-│   ├── user-decisions.md
-│   ├── discarded-rules.md
-│   └── stack.md
+│   └── user-decisions.md
 ├── management/
 │   ├── projects.md
+│   ├── stack.md
+│   ├── discarded-rules.md
 │   └── recommendations/
 └── quickstart/
     ├── ai-agent-blueprint/
@@ -48,7 +49,7 @@ dev-toolkit/
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
 | `.gitignore` | Keeps `management/recommendations/` out of git. | |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
-| `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/` (see [Distribute](#2-distribute)). |
+| `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
 | `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. The manager's own files go here once it is designed. |
 | `quickstart/` | What a new project gets once, at startup. | After startup the project owns its copy. |
 
@@ -68,6 +69,68 @@ The coding style handbook. Added once the user's review of the draft is done.
 Decisions the user has accepted for all projects, each with its reasons and source. Reviewers
 and agents read it so they stop re-raising settled points.
 
+## management/
+
+### projects.md
+
+The list of managed projects. It starts empty. One section per project:
+
+```markdown
+## hello-world
+
+- Path: `~/Developer/hello-world`
+- Summary: A minimal HTTP server that answers "Hello, world" on `/`.
+- Design: [docs/design.md](../../hello-world/docs/design.md)
+- Daily reviews: [daily-reviews/](../../hello-world/.agent/to-manager/daily-reviews/)
+- Status: waiting for review (since 2026-12-01)
+- Current task: T-02 Container Tests
+```
+
+Fields:
+
+| Field | Holds | Source |
+| --- | --- | --- |
+| Path | Where the project lives in `~/Developer`. | The project folder. |
+| Summary | One or two lines on what the project is. | The project's `README.md`. |
+| Design | Link to the design doc. | `docs/design.md` |
+| Daily reviews | Link to the daily review files. | `.agent/to-manager/daily-reviews/` |
+| Status | One status from the list below, with the date it was set. | `.agent/to-manager/status.md` |
+| Current task | Task id and name. | `.agent/to-manager/status.md` |
+
+Statuses:
+
+| Status | Meaning |
+| --- | --- |
+| designing | The designer is working with the user. |
+| ready to build | The design is approved and waits for the user's flag. |
+| building | The coder/reviewer loop is running. |
+| paused | Stopped by a usage limit, waiting for the night resume. |
+| waiting for user | Open questions for the user. |
+| waiting for review | Code is ready for the user's review. |
+| done | No work planned. |
+
+### stack.md
+
+- Holds the entire current stack across all projects, so the user can see at a glance how
+  far each item is behind and decide whether to upgrade.
+- Not distributed. After design, a project's stack is in its own README and pin files.
+- During design, the designer asks the user for versions and stack templates, and the user
+  answers from this file. If nothing similar is listed, the user drafts the version.
+- Makes no recommendations.
+- One row per version in use. If two projects use different versions of an item, each
+  version gets its own row, so the drift shows and prompts a reconciliation.
+- Columns:
+  1. Item
+  2. Version in use (exact)
+  3. Release date of the version in use (official)
+  4. Latest release
+  5. Release date of the latest release
+  6. Used by (repos/projects)
+- Upgrades happen on planned "stack migration days", when all projects move together.
+- Starts with the column headers only. Rows are added as projects are loaded with the kit.
+- Also lists the [stack templates](#stack-templates) that exist, per stack, so the user can
+  see which to copy into a new project.
+
 ### discarded-rules.md
 
 Rules the user removed from or replaced in `coding-style.md` or `user-decisions.md`. When a
@@ -81,74 +144,19 @@ It is a table with one row per change:
 | File | `coding-style.md` or `user-decisions.md`. |
 | Old wording | The rule as it was. |
 | New wording | The rule that replaced it, or "deleted". |
+| Re-proposed | How many times projects have proposed the old wording again. Starts at 0. |
 
-It lives next to the rules it tracks, and is distributed with them:
+Only the manager uses it, so it stays in dev-toolkit and is not distributed. Projects get
+its effect instead (see [Distribute](#2-distribute)):
 
-- The manager uses it to stop a removed rule from being collected back into the master from
-  a project copy (no load/unload cycle). See [Distribute](#2-distribute).
-- Project agents use it to see that a rule was removed on purpose, so they don't propose it
-  again as a local addition.
-
-### stack.md
-
-- Holds the entire current stack across all projects, so the user can see at a glance how
-  far each item is behind and decide whether to upgrade.
-- The designer takes versions from it when pinning. If nothing similar is listed, the user
-  drafts the version during the design stage.
-- Makes no recommendations.
-- One row per version in use. If two projects use different versions of an item, each
-  version gets its own row, so the drift shows and prompts a reconciliation.
-- Columns:
-  1. Item
-  2. Version in use (exact)
-  3. Release date of the version in use (official)
-  4. Latest release
-  5. Release date of the latest release
-  6. Used by (repos/projects)
-- Upgrades happen on planned "stack migration days", when all projects move together.
-- Starts with the column headers only. Rows are added as projects are loaded with the kit.
-- Also lists the [stack templates](#stack-templates) that exist, per stack, so the designer
-  in a project can see them and tell the user which to copy.
-
-## management/
-
-### projects.md
-
-The list of managed projects. It starts empty. One section per project:
-
-```markdown
-## hello-world
-
-- Path: `~/Developer/hello-world`
-- Summary: A minimal HTTP server that answers "Hello, world" on `/`.
-- Design: [docs/design.md](../../hello-world/docs/design.md)
-- Reviews: [.agent/reviews/](../../hello-world/.agent/reviews/)
-- Status: waiting for review (since 2026-12-01)
-- Current task: T-02 Container Tests
-```
-
-Fields:
-
-| Field | Holds | Source |
-| --- | --- | --- |
-| Path | Where the project lives in `~/Developer`. | The project folder. |
-| Summary | One or two lines on what the project is. | The project's `README.md`. |
-| Design | Link to the design doc. | `docs/design.md` |
-| Reviews | Link to the review files. | `.agent/reviews/` |
-| Status | One status from the list below, with the date it was set. | `.agent/status.md` |
-| Current task | Task id and name. | `.agent/status.md` |
-
-Statuses:
-
-| Status | Meaning |
-| --- | --- |
-| designing | The designer is working with the user. |
-| ready to build | The design is approved and waits for the user's flag. |
-| building | The coder/reviewer loop is running. |
-| paused | Stopped by a usage limit, waiting for the night resume. |
-| waiting for user | Open questions for the user. |
-| waiting for review | Code is ready for the user's review. |
-| done | No work planned. |
+- When distributing, the manager removes any discarded rule from a project's copy.
+- When collecting, the manager checks local additions and daily review items against the
+  list, so a discarded rule is never offered back to the user (no load/unload cycle).
+  Project agents don't need to know the list.
+- Each time a project proposes a discarded rule again, the manager adds 1 to that rule's
+  "Re-proposed" count. Every recommendations file lists the re-proposed rules of that run,
+  with the project and the running count, for information only, not as items to tick.
+  Repeats cost tokens, and a rule that keeps coming back may have been discarded wrongly.
 
 ### recommendations/
 
@@ -171,23 +179,43 @@ and the lint config it runs cannot drift apart.
 - More are added from projects: when a project writes a good starting file for its stack,
   such as a `Dockerfile`, `compose.yaml`, `.dockerignore` or `check.sh`, its daily review
   offers it. Once the user approves it, it goes into `stack-templates/<stack>/` and is listed
-  in `rules/stack.md`.
+  in `management/stack.md`.
 
 Each project commits its own copy in its repo, because `check.sh` runs in Docker and must
 see the config in a fresh clone. Projects take changes to these files on stack migration
 days, not through distribution.
 
-## Project status file
+## Project .agent folder
 
-Each managed project keeps `.agent/status.md` with two lines: the status and the current
-task. The kit's agents write it whenever the state changes. `.agent/` is git-ignored in the
-projects, so the file stays private.
+What the manager reads and writes in a project sits in two folders of the project's
+`.agent/`, so its reach is easy to see. `.agent/` is git-ignored in the projects, so none of
+it is committed there.
+
+```
+.agent/
+├── rules/              written by the manager, read by the project's agents
+├── to-manager/         written by the project's agents, read by the manager
+│   ├── status.md
+│   ├── retro.md
+│   └── daily-reviews/
+├── reviewer-reports/
+└── tasks.md, questions.md, worklog.md, done-checklist.md, plans/
+```
+
+Outside `.agent/`, the manager reads only the project's `README.md` and its pin files (see
+[Internal stack check](#3-internal-stack-check)), which must stay where their tools expect
+them.
+
+### Project status file
+
+`.agent/to-manager/status.md` has two lines: the status and the current task. The kit's
+agents write it whenever the state changes.
 
 ## Daily review point
 
 Each project, at the end of each day it worked, writes a short file per reviewed task:
-`.agent/reviews/daily-reviews/review-[task id]-[task name]-[yyyymmdd].md`. It lists style corrections,
-stack changes and kit problems.
+`.agent/to-manager/daily-reviews/review-[task id]-[task name]-[yyyymmdd].md`. It lists style
+corrections, stack changes and kit problems.
 
 - Task id and task name are lowercase, with spaces and dashes removed.
 - Example: task "T-01 Test Agent Setup", reviewed on 2026-12-01, gives
@@ -202,60 +230,135 @@ until the user approves it.
 
 Not built yet.
 
+- A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
+  folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
+  user or by a desktop scheduled task the user set up. It is an orchestrator, like the kit's
+  `agent-loop` skill.
+
 - The only agent that reads and writes outside its own project folder, and only inside
   `~/Developer`.
 - Follows the same budget rule as every other agent: zero spend beyond the base subscription,
   which is already paid for. No extra usage, credits, paid APIs or paid tools. If a job
   would cost money, the manager stops and flags it in the recommendations. See
-  "Budget: zero spend" in `rules/user-decisions.md`.
+  decision 1, "Budget: zero spend", in `rules/user-decisions.md`.
 - Runs on its own once a day, between 11pm and 5am, or when the user starts it.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
-  recurring job the user set up and can stop at any time (today: the manager's daily run
-  and monthly market check). Agents never create or change scheduled tasks themselves.
+  recurring job the user set up and can stop at any time (today: the manager's daily run,
+  weekly subscription check and monthly market check). Agents never create or change
+  scheduled tasks themselves.
+
+### Runs
+
+- A run starts only if the 5-hour usage window is at 70% or below. Above that, it does not
+  start, so it is not cut off half way.
+- A run is all or nothing. If it stops before the end, the next run starts again from the
+  beginning, so everything it writes is checked against the current state. A missed run
+  needs no catch-up for the same reason: the next run reads the current state.
+- The manager commits to dev-toolkit on its own branch, `manager/YYYY-MM-DD`, made from
+  `main`, never on `main`. The user reviews the branch and merges it.
+- When a run ends, the manager sends one notification through the kit's notifier, with the
+  number of recommendation items waiting.
+
+### Model
+
+- Sonnet for scheduled runs.
+- Opus when there are issues, when the same call or step repeats more than 3 times, or for
+  unusual work. The manager logs every switch to Opus with the reason in the recommendations
+  file.
+- Never a model that needs usage credits (see [Subscription check](#6-subscription-check)).
 
 ### 1. Recommendations
 
 - One file per run: `management/recommendations/YYYY-MM-DD.md`, one checkbox per item.
-- Built from each project's [daily review point](#daily-review-point).
+- Built from each project's [daily review point](#daily-review-point) and from the
+  improvement items in each project's retrospectives (`.agent/to-manager/retro.md`).
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
+- The next run applies every ticked item and marks it "applied" in that file.
+- Unticked items carry over into the next file, so nothing is lost.
+- A struck-through item is rejected: it is dropped and never offered again.
 
 ### 2. Distribute
 
-- Copies every file in `rules/` into every project's `.agent/`, under the same name.
+- Copies every file in `rules/` into every project's `.agent/rules/`, under the same name.
   `.agent/` is git-ignored in the projects, so the copies are not committed there.
 - Targets: every project in `management/projects.md`. Later: an active / backlog / inactive
   pipeline, as one more field in `projects.md`.
+- One rule is one numbered item in `coding-style.md` (numbered within its section) or one
+  numbered decision in `user-decisions.md`. The numbers give the order only and move up
+  when a rule is removed, so the merge matches rules by their exact wording, never by
+  number. `management/discarded-rules.md` records wording too.
 - dev-toolkit is always the master of the rules. Collect and distribute happen at different
   times, so distribution of `coding-style.md` and `user-decisions.md` works like a git merge:
   - A rule in the master and not in the project copy is added to the copy.
-  - A rule in `discarded-rules.md` is removed from the project copy.
+  - A rule in `management/discarded-rules.md` is removed from the project copy.
   - A rule only in the project copy, and not discarded, is a local addition not yet
     collected. It is kept, and offered in the next recommendations.
-- `discarded-rules.md` and `stack.md` are copied over the project copy as they are.
+- A project with status `building` or `paused` may be working at night, so distribution to it
+  is skipped. The recommendations file says which projects were skipped and why. The next
+  run retries, or the user runs it by hand while the project is idle.
 
 ### 3. Internal stack check
 
 Runs with the daily run. Reads each managed project's pinned versions and keeps the
-"Version in use" and "Used by" columns of `rules/stack.md` correct. Makes no recommendations.
+"Version in use" and "Used by" columns of `management/stack.md` correct. Makes no
+recommendations.
+
+Pin files it reads: `pyproject.toml`, `requirements*.txt`, `Dockerfile` (`FROM` lines),
+`compose.yaml` (`image:` lines) and `package.json`. A new stack adds its pin files to this
+list.
 
 ### 4. Project list
 
 Runs with the daily run.
 
 - Adds a project to `management/projects.md` when it finds the kit loaded in a project
-  folder in `~/Developer` that is not yet listed: one with an `.agent/status.md`.
+  folder in `~/Developer` that is not yet listed: one with an `.agent/to-manager/status.md`.
 - Refreshes each project's Summary, Status and Current task from its `README.md` and
-  `.agent/status.md`.
+  `.agent/to-manager/status.md`.
 - Makes no recommendations.
 
 ### 5. Market check
 
-Runs monthly, on the 1st. Searches the internet for new versions and writes only the
-"Latest release" and "Release date of the latest release" columns of `rules/stack.md`. It
+Runs monthly, on the 1st. Uses web search, unless Anthropic's docs or the user say it is
+outside the subscription. Searches the internet for new versions and writes only the
+"Latest release" and "Release date of the latest release" columns of `management/stack.md`. It
 never removes rows and never edits any other column or text. If a month's check was missed,
 the next recommendations file flags it, so the user can run it by hand.
+
+### 6. Subscription check
+
+Runs weekly. Reads Anthropic's docs and support pages on what Claude Code's plans include,
+and checks that everything the agents use is still covered by the subscription: the tools
+(web search included), scheduled tasks, models, and the rule that usage credits stay off.
+It also watches for any new limit on what a plan includes beyond models, for example Claude
+Code becoming available only on Max.
+
+- If anything has moved outside the subscription, the manager flags it at once: a
+  notification, and the first item of the recommendations file.
+- All agent work is then blocked and stays stopped until the user has resolved it. The
+  manager writes `management/STOP.md` with the reason; the kit's hooks refuse every tool
+  call while it exists; only the user deletes it.
+
+> **Models that need usage credits never run.** Desktop can skip a scheduled task whose model
+> requires usage credits on the plan, "including Run now"
+> (https://code.claude.com/docs/en/desktop-scheduled-tasks). With usage credits off, such a
+> model cannot be used at all, so no agent, scheduled or not, may depend on one.
+
+What the docs said on 2026-12-02:
+
+- Claude Code activity on a plan counts against the plan's limits: "all activity in both
+  tools counts against the same limits"
+  (https://support.claude.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan).
+- No page says whether web search in Claude Code has a separate charge on a plan. The API's
+  web search has a per-search price, which applies to API keys, not to plans
+  (https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool).
+- Usage credits are opt-in. Once on, requests beyond the plan's limits switch to
+  pay-as-you-go at API rates. With them off, there is only the plan's included usage
+  (https://support.claude.com/en/articles/12429409-).
+- Desktop scheduled tasks state no separate charge
+  (https://code.claude.com/docs/en/desktop-scheduled-tasks).
 
 ## Dropped
 
@@ -264,18 +367,21 @@ the next recommendations file flags it, so the user can run it by hand.
 
 ## Open
 
-- Kit change: the kit's agents read the distributed rules in `.agent/` (`coding-style.md`,
-  `user-decisions.md`, `discarded-rules.md`, `stack.md`), the base for their work, so they
+- Kit change: the kit's agents read the distributed rules in `.agent/rules/`
+  (`coding-style.md` and `user-decisions.md`), the base for their work, so they
   don't spend tokens arguing over settled points. The user edits the kit.
 - Kit change: replace "Work starts only when the user says so. Nothing is fully automated."
   (kit `CLAUDE.md`, "The user decides") with the flag rule in
   [Manager agent](#manager-agent). The user edits the kit.
-- Kit change: the reviewer reports move from `.agent/reviews/` to
-  `.agent/reviews/reviewer-reports/` (kit `CLAUDE.md` and the `agent-loop` skill), next to
-  `.agent/reviews/daily-reviews/`. The user edits the kit.
-- Kit change: project agents never edit `.agent/stack.md`; they propose stack changes in
-  their daily review. A rule in the kit's `CLAUDE.md`, and the kit's `file-guard.sh` hook
-  blocks writes to the file. The user edits the kit.
+- Kit change: the reviewer reports move from `.agent/reviews/` to `.agent/reviewer-reports/`,
+  and `.agent/retro.md` moves to `.agent/to-manager/retro.md` (kit `CLAUDE.md`, the
+  `agent-loop` skill and `setup-project.sh`). The user edits the kit.
+- Kit change: during design, the `designer` skill asks the user for versions and stack
+  templates (see [stack.md](#stackmd)). The user edits the kit.
+- Kit change: the kit's `usage-gate.sh` refuses every tool call, in every session, while
+  `~/Developer/dev-toolkit/management/STOP.md` exists (see
+  [Subscription check](#6-subscription-check)). The user edits the kit.
 - Before dev-toolkit goes public: decide whether `management/projects.md` stays in git.
-- Kit change: the kit's agents write `.agent/status.md` (see
+- Kit change: the kit's agents write `.agent/to-manager/status.md` and the daily reviews in
+  `.agent/to-manager/daily-reviews/` (see
   [Project status file](#project-status-file)). The user edits the kit.

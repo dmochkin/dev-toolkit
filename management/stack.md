@@ -1,8 +1,8 @@
 # Stack
 
 The current stack across all managed projects. One row per version in use.
-Take versions from here when pinning. If nothing similar is listed, the user drafts the
-version during the design stage.
+Not distributed to projects. During design, the user answers the designer's version
+questions from here; if nothing similar is listed, the user drafts the version.
 
 ## Versions
 

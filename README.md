@@ -10,9 +10,9 @@ A private repo, likely to go public later; it never holds secrets.
 | `USER-AGENTS-STARTUP.md` | Start a new project with the agent kit, step by step, by hand. |
 | `rules/coding-style.md` | Write and review code. Reviewers judge code against it, not their own taste. |
 | `rules/user-decisions.md` | Check what is already settled for all projects before raising it again. |
-| `rules/discarded-rules.md` | See which rules were removed or replaced, and when. |
-| `rules/stack.md` | Pick the exact version of every tool, package and base image. |
 | `management/projects.md` | See which projects are managed and where each one stands. |
+| `management/stack.md` | Pick the exact version of every tool, package and base image. |
+| `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
 | `docs/design.md` | How dev-toolkit works, including the planned manager agent. |
@@ -21,9 +21,9 @@ A private repo, likely to go public later; it never holds secrets.
 
 - **New project:** follow `USER-AGENTS-STARTUP.md`.
 - **Rules:** every file in `rules/` is what project agents work from. Each project keeps a
-  copy in its git-ignored `.agent/` folder.
-- **Versions:** take them from `rules/stack.md`. Upgrades happen on planned stack migration
-  days, when all projects move together.
+  copy in its git-ignored `.agent/rules/` folder.
+- **Versions:** take them from `management/stack.md`. Upgrades happen on planned stack
+  migration days, when all projects move together.
 - **Stack templates:** a project commits its own copy, because its checks run in Docker and
   must see the files in a fresh clone. It takes changes on stack migration days.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
@@ -44,8 +44,8 @@ Follow `USER-AGENTS-STARTUP.md`.
 ### Change or remove a rule
 
 1. Edit the rule in `rules/coding-style.md` or `rules/user-decisions.md`.
-2. Add a row to `rules/discarded-rules.md`: date and time, file, old wording, and the new
-   wording or "deleted".
+2. Add a row to `management/discarded-rules.md`: date and time, file, old wording, the new
+   wording or "deleted", and a Re-proposed count of 0.
 3. For `coding-style.md`, add a line to its changelog.
 
 ### Add a rule
@@ -55,9 +55,11 @@ Add it to `rules/coding-style.md` (with a changelog line) or `rules/user-decisio
 
 ### Copy the rules into a project
 
-Copy every file in `rules/` into the project's `.agent/` folder. Keep any rule that exists
-only in the project copy and is not in `rules/discarded-rules.md`. It is a local addition:
-decide whether to add it to dev-toolkit.
+Copy every file in `rules/` into the project's `.agent/rules/` folder.
+
+- Remove any rule from the copy that is in `management/discarded-rules.md`.
+- Keep any rule that exists only in the project copy and is not discarded. It is a local
+  addition: decide whether to add it to dev-toolkit.
 
 ### Add a project
 
@@ -66,6 +68,6 @@ Add a section to `management/projects.md`, using the fields in
 
 ### Stack migration day
 
-1. Pick the new versions from the "Latest release" column of `rules/stack.md`.
+1. Pick the new versions from the "Latest release" column of `management/stack.md`.
 2. Update the pins in every managed project and in `quickstart/stack-templates/`.
-3. Update the "Version in use" and release date columns of `rules/stack.md`.
+3. Update the "Version in use" and release date columns of `management/stack.md`.

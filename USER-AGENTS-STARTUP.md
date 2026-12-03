@@ -30,22 +30,24 @@ creates one on `main`. It turns on the pre-commit hook (secret scan and `scripts
 ### 2. Copy the rules
 
 ```bash
-cp rules/*.md ~/Developer/<project>/.agent/
+mkdir -p ~/Developer/<project>/.agent/rules
+cp rules/*.md ~/Developer/<project>/.agent/rules/
 ```
 
-The project's agents work from these copies: `coding-style.md`, `user-decisions.md`,
-`discarded-rules.md` and `stack.md`. They are not committed, because `.agent/` is git-ignored.
+The project's agents work from these copies: `coding-style.md` and `user-decisions.md`.
+They are not committed, because `.agent/` is git-ignored.
 
 ### 3. Design the project
 
 Open a session in `~/Developer/<project>` on Opus and use the `designer` skill. The designer
 works with the user on the PRD, the design, the project setup, the runbook, the README, the
-task list and the done checklist. Versions come from `.agent/stack.md`.
+task list and the done checklist. When the designer asks for versions, answer from
+`management/stack.md`. If nothing similar is listed there, you draft the version.
 
 ### 4. Copy the stack templates
 
 Once the design has chosen the stack, copy its starting files into the project's repo root.
-The designer sees which templates exist in the "Stack templates" list of `.agent/stack.md`.
+The "Stack templates" list in `management/stack.md` shows which templates exist.
 For Python:
 
 ```bash

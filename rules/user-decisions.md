@@ -1,10 +1,13 @@
 # User decisions
 
 Decisions the user has accepted for all projects. They are settled: don't raise them again
-in reviews. A decision changes only with the user's approval; its old wording then goes to
-`discarded-rules.md`.
+in reviews. A decision changes only with the user's approval; its old wording then goes on
+dev-toolkit's discarded list.
 
-## Budget: zero spend
+Decisions are numbered for order only: when one is removed, the rest move up, and a new one
+goes at the end.
+
+## 1. Budget: zero spend
 
 The cardinal rule. It overrides every other rule and instruction.
 
@@ -17,16 +20,17 @@ The cardinal rule. It overrides every other rule and instruction.
   user sets up that API usage, its key and its budget. Agents never create, read or use the
   key, and it is kept where agents cannot read it.
 
-## Pin every version exactly
+## 2. Pin every version exactly
 
 Packages, base images and tools are pinned to an exact version, never a moving tag.
 
-- Take the version from `stack.md`. If nothing similar is listed, the user drafts the
-  version during the design stage.
+- During design, the user gives the version from dev-toolkit's stack list. If nothing
+  similar is listed, the user drafts the version. After design, the project's own pin files
+  are the source.
 - Reason: every run on every machine uses the same versions, and upgrades happen on purpose,
   on stack migration days.
 
-## Ship a .dockerignore
+## 3. Ship a .dockerignore
 
 Every project with a Docker build has a `.dockerignore`.
 
@@ -34,7 +38,7 @@ Every project with a Docker build has a `.dockerignore`.
 - Source: Docker's build best practices, "Exclude with .dockerignore"
   (https://docs.docker.com/build/building/best-practices/).
 
-## Run checks in Docker
+## 4. Run checks in Docker
 
 Tests, lint and format checks run inside a Docker container, not on the host.
 
@@ -46,7 +50,7 @@ Tests, lint and format checks run inside a Docker container, not on the host.
      and Linux (filename case, system libraries) show up in the checks.
 - Cost: Docker must be running for checks, and commits, to pass.
 
-## Run containers as non-root
+## 5. Run containers as non-root
 
 Containers run as a non-root user.
 
