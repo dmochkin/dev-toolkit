@@ -36,8 +36,9 @@ than short clever code.
 - Bugs, missing error handling, missing or weak tests, tests that do not test what they claim.
 - Anything that looks like a secret, a debug leftover, or dead code.
 - Any change to the files that check the code (`scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `.github/workflows/`, `.githooks/`) or to the kit's own
-  files (`.claude/`, `CLAUDE.md`). The review diff names them under "Changes to the checks". Each one is always a finding, whatever it does: say what
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `scripts/review-diff.sh`,
+  `.github/workflows/`, `.githooks/`) or to the kit's own files (`.claude/`, `CLAUDE.md`,
+  `.mcp.json`). The review diff names them under "Changes to the checks". Each one is always a finding, whatever it does: say what
   changed, because a weaker check lets everything else through. Only the user approves it.
 
 Do not flag personal style preferences when the code is already clear.

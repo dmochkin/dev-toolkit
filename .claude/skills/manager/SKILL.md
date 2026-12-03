@@ -40,8 +40,10 @@ them, and keep your own judgement for collecting and wording proposals and for q
   `management/stack.md`.
 - **Never** push, merge, commit on `main`, create scheduled tasks, read secrets, or use a
   model that needs usage credits. Never assume: anything unclear becomes a question under
-  "Questions" in this run's file (section 6). Before asking, check the earlier files: if the
-  same question was answered, follow that answer; if it was struck through, do not ask it.
+  "Questions" in this run's file (section 6). Before asking, run
+  `bash .claude/skills/manager/scripts/history.sh questions`: if the same question was
+  answered, follow that answer; if it was dismissed, do not ask it. Never read the earlier
+  files yourself for this.
 - **Never fix a project.** A problem in a project is an item or a question for the user,
   never an edit outside `.agent/rules-incoming/`.
 - **Opus.** If something fails, if the same call or step repeats more than 3 times, or if
@@ -51,6 +53,10 @@ them, and keep your own judgement for collecting and wording proposals and for q
 
 ## 1. Before anything
 
+0. Check that the guard is active: run `uname -s`. The manager guard must refuse it. If it
+   runs, the guard is not loaded (the skill was not invoked by `/manager daily` or
+   `/manager weekly`): do nothing else, and tell the user the run stopped because its guard
+   is missing.
 1. If `management/STOP.md` exists, stop. Tell the user it is there and why. Only the user
    deletes it.
 2. Call `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch first), then run
@@ -60,7 +66,9 @@ them, and keep your own judgement for collecting and wording proposals and for q
    must be able to finish.
 3. Work out which run this is, from the prompt: `daily` or `weekly`. With no word,
    it is `daily`.
-4. Run `bash .claude/skills/manager/scripts/start-branch.sh`. It stops on uncommitted
+4. Daily run only (the weekly run writes only git-ignored files and needs no branch, so its
+   subscription check never waits on the branch's state): run
+   `bash .claude/skills/manager/scripts/start-branch.sh`. It stops on uncommitted
    changes (they are the user's work, and a run never mixes with them), updates `main` with
    `--ff-only`, and then puts dev-toolkit on this run's branch: the one `manager/*` branch
    whose pull request is not merged yet, or a new `manager/YYYY-MM-DD` from `main`. There is
@@ -91,8 +99,9 @@ when it is carried over: `I-YYYY-MM-DD-NN` for an item, `Q-YYYY-MM-DD-NN` for a 
 (the date of that first file, then a number). Run
 `bash .claude/skills/manager/scripts/carry-over.sh`. It reads only the latest
 recommendations file from before today (the user ticks there; ticks in older files are
-ignored), plus the weekly files written since, and checks the git history. It prints one
-line per entry:
+ignored), plus the weekly files written since, and checks the git history: an id counts as
+committed when a commit message holds `Manager-Item: <id>` anywhere, so a squash merge of
+several items still counts. It prints one line per entry:
 
 - `apply`: ticked and not committed yet. Apply it (below).
 - `waiting`: ticked and already committed on the open manager branch: it waits for the
@@ -100,7 +109,8 @@ line per entry:
 - `applied`: committed on `main`. Do nothing.
 - `carry`: not ticked. Carry it into today's file with the same id and "(carried over from
   YYYY-MM-DD)".
-- `rejected` / `dismissed`: struck through. Never offer or ask it again.
+- `rejected` / `dismissed`: struck through. Never offer or ask it again. Older rejections
+  and dismissals come from `history.sh` (section 2.4 and section 0).
 - `answer`: a question ticked with an answer. Act on the answer, within the rules in
   section 0. If it needs something you may not do, such as moving a folder or changing a
   project, put that under "To do" in today's file. If the answer is unclear, ask a
@@ -160,10 +170,15 @@ which gives the same result, and is not carried into later files.
 ### 2.3 Pin check
 
 Run `bash .claude/skills/manager/scripts/pin-check.sh <project>...` with every managed
-project except `missing` ones. It reads the pin files (`requirements*.txt`,
-`pyproject.toml`, the `FROM` lines of `Dockerfile*`, the `image:` lines of the compose files,
-`package.json`) and prints one line per item: project, file, item, version, and `exact` or
-`not exact`.
+project except `missing` ones. It reads the pin files in each project folder and one folder
+down (`requirements*.txt`, `pyproject.toml` with Poetry tables, `Dockerfile*` with their
+`FROM` lines and `pip`, `apt-get` and `apk` installs, the compose files, `package.json`,
+`pom.xml`, `build.gradle(.kts)`) and prints one line per item: project, file, item,
+version, and `exact`, `not exact` or `managed` (a Maven or Gradle dependency whose version
+comes from its parent or BOM, which has a line of its own). It also prints a `read` line
+for every pin file it read, and a `not read` line for a pin file it cannot read (`go.mod`,
+`Cargo.toml`, ...). For a `not read` file, read it yourself and judge its pins the same
+way, or ask the user if you cannot.
 
 Update `management/stack.md`, "Versions" table, from the `exact` lines:
 
@@ -182,12 +197,16 @@ already lists for other projects. If it lists none, the item asks the user which
 
 ### 2.4 Collect
 
-From every managed project except `missing` ones, read:
+Run `bash .claude/skills/manager/scripts/history.sh collected`: it lists every source file
+an earlier run collected (from the "Collected" section of each daily file). Then, from every
+managed project except `missing` ones, read:
 
-- the daily review files in `.agent/to-manager/daily-reviews/` that no earlier
-  recommendations file names;
-- the improvement items in `.agent/to-manager/retro.md` that no earlier recommendations file
-  names.
+- the daily review files in `.agent/to-manager/daily-reviews/` that are not listed;
+- the improvement items in `.agent/to-manager/retro.md` (`retro.md#<module>`) that are not
+  listed.
+
+List every file you read under "Collected" in today's file, as `<project>/<path>`, so the
+next run skips it.
 
 Never read a project's `.agent/rules/`: it is a plain copy of the master, and project agents
 cannot write it (a hook refuses), so it holds nothing to collect.
@@ -196,14 +215,18 @@ For each proposal:
 
 - **Says the same as a rule in the master** (by meaning, not wording): do not offer it. The
   master always wins.
-- **Says the same as a discarded rule** (an id in the "Discarded" table that is not in the
-  master): do not offer it. Run
+- **Says the same as an old wording** of a changed or removed rule: run
+  `bash .claude/skills/manager/scripts/history.sh old-wordings` and compare by meaning with
+  every line, whether its id is still in the master (a changed rule) or not (a removed
+  one). Do not offer it. Run
   `bash .claude/skills/manager/scripts/add-reproposal.sh <id> <project> <source date>`,
   where the source date is the date of the daily review or retro that proposed it. It adds a
   row to the "Re-proposals" table only if that exact row is not there yet (a set, not a
   counter), and prints how often the rule came back. List it under "Re-proposed discarded
   rules".
-- **Already offered and struck through in an earlier file:** do not offer it.
+- **Already offered and struck through in an earlier file:** run
+  `bash .claude/skills/manager/scripts/history.sh rejected` and compare by meaning. Do not
+  offer it.
 - **Otherwise:** add it as an item, with the project and the source file. A change to a
   rule names the rule by its id.
 
@@ -254,13 +277,27 @@ If anything has moved outside the subscription, do these in this order, because 
 
 ### 3.2 Release check
 
-Use web search, unless Anthropic's docs or the user say it is outside the subscription.
-
 For each item in `management/stack.md`, find the latest stable release and its official
-release date. For a package on PyPI or npm, or a project that publishes GitHub releases, run
-`bash .claude/skills/manager/scripts/release-lookup.sh <pypi|npm|github> <name>`: the
-registry answers exactly, with no web search. For anything else (base images, Python
-itself), or when the script prints `not found:`, use the project's own release page. Write only the "Latest release" column and
+release date with `bash .claude/skills/manager/scripts/release-lookup.sh <registry> <name>`.
+It answers exactly, with no web search:
+
+- `pypi <package>`, `npm <package>`, `github <owner>/<repo>`.
+- `endoflife <product>` for languages, runtimes and databases (`python`, `nodejs`,
+  `postgresql`, ...); add the cycle in use (`endoflife python 3.14`) for its latest patch.
+- `docker <image> [<variant>]` for a base image (`docker python slim`). Its date is when the
+  tag was last pushed, not the release date: take the date from `endoflife` when the product
+  is listed there.
+
+Only when the script prints `not found:`, use the project's own release page, with web
+search unless Anthropic's docs or the user say it is outside the subscription.
+
+Security patches (UD-14): for each version in use, also look up the latest patch of its
+cycle (`endoflife <product> <cycle>`, or the registry's newer patch releases). If a newer
+patch fixes a published security issue (the release notes or a security advisory say so,
+with its id, such as a CVE), list it under "Security patches" in the release-check file
+and in "To do" of today's recommendations: the item, the project, the version in use, the
+patch, and the advisory's id and URL. The user decides whether that project takes it on its
+own, as a task, before the next stack migration. Write only the "Latest release" column and
 its "Released" date, plus any empty "Released" date of a version in use. Never remove rows,
 and never edit any other column or text. Then set the
 line `Last release check: YYYY-MM-DD` under the "Versions" heading.
@@ -364,6 +401,10 @@ Usage at start: 5-hour 12%, weekly 30%.
 
 ## Waiting for merge
 - I-2026-11-30-02 · <item>: committed on manager/2026-11-30, not merged yet.
+
+## Collected
+- <project>/.agent/to-manager/daily-reviews/<file>
+- <project>/.agent/to-manager/retro.md#<module>
 
 ## Model switches
 - <time> <step>: Opus, because <reason>.

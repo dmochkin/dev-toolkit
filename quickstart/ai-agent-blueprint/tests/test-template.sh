@@ -179,6 +179,24 @@ check "test_r10 is not taken for R-1" no "$(cd "$project" && bash scripts/requir
 check "a word ending in digits is not a test name" "R-12: no test named after it" "$(cd "$project" && bash scripts/requirement-tests.sh R-12)"
 check "missing test exits 1" 1 "$(cd "$project" && bash scripts/requirement-tests.sh R-03 >/dev/null; echo $?)"
 check "the script itself is not a test" "R-01:" "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | head -n 1)"
+# N12: only test names and display names count.
+mkdir -p "$project/src" "$project/web/__tests__" "$project/pkg"
+printf 'def test_root():\n    r1 = client.get("/")\n    # R-02 todo\n    assert r1\n' > "$project/tests/test_loose.py"
+check "N12: a variable r1 is not a test for R-01" no "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | grep -q test_loose && echo yes || echo no)"
+check "N12: a comment is not a test for R-02" no "$(cd "$project" && bash scripts/requirement-tests.sh R-02 | grep -q test_loose && echo yes || echo no)"
+printf 'it("R-03 lists things", () => {});\ndescribe(`R-04 search`, () => {});\n' > "$project/web/__tests__/things.js"
+printf 'func TestR05Root(t *testing.T) {\n  t.Run("R-06 empty", func(t *testing.T) {})\n}\n' > "$project/pkg/root_test.go"
+printf '@DisplayName("R-07 saves a thing")\nvoid saves() {}\n' > "$project/tests/SaveTest.java"
+for found_id in R-03 R-04 R-05 R-06 R-07; do
+  check "N12: $found_id found in a test name or display name" 0 "$(cd "$project" && bash scripts/requirement-tests.sh "$found_id" >/dev/null; echo $?)"
+done
+check "N12: the spec check writes no errors" "" "$(cd "$project" && bash scripts/requirement-tests.sh R-04 2>&1 >/dev/null)"
+printf 'def test_r08_found():\n    pass\n' > "$project/src/latest.py"
+check "N12: a file with test inside a word is not a test file" 1 "$(cd "$project" && bash scripts/requirement-tests.sh R-08 >/dev/null; echo $?)"
+printf 'def test_r1_root():\n    pass\n' > "$project/tests/test_short.py"
+check "N12: a one-digit id in a name does not count" no "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | grep -q test_short && echo yes || echo no)"
+rm -f "$project/tests/test_loose.py" "$project/tests/test_short.py" "$project/tests/SaveTest.java" "$project/src/latest.py"
+rm -rf "$project/web" "$project/pkg"
 check "loop runs the spec check" yes "$(grep -q 'bash scripts/requirement-tests.sh <the task' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
 check "tasks list their requirements" yes "$(grep -q '^- Requirements: R-01' "$project/.agent/tasks.md" && echo yes || echo no)"
 
@@ -194,7 +212,7 @@ case "$1" in
   auth) exit "$(cat "$FAKE_GH_DIR/auth" 2>/dev/null || echo 0)" ;;
   api)
     echo "$2" >> "$FAKE_GH_DIR/calls"
-    case "$2" in */rules/branches/*) answer=rules ;; */protection) answer=protection ;; *) exit 9 ;; esac
+    case "$2" in */rules/branches/*) answer=rules ;; */protection) answer=protection ;; */rulesets/*) answer=ruleset ;; *) exit 9 ;; esac
     cat "$FAKE_GH_DIR/$answer"
     exit "$(cat "$FAKE_GH_DIR/$answer.status" 2>/dev/null || echo 0)" ;;
 esac
@@ -206,12 +224,17 @@ git init -q -b main "$bp_repo"
 mkdir -p "$bp_repo/scripts"
 cp "$template/scripts/check-branch-protection.sh" "$bp_repo/scripts/"
 git -C "$bp_repo" config remote.origin.pushurl no_push
-fake_answers() { # auth-exit rules-body rules-exit protection-body protection-exit
+fake_answers() { # auth-exit rules-body rules-exit protection-body protection-exit [ruleset-body]
   rm -f "$fake_gh_dir"/*
   echo "$1" > "$fake_gh_dir/auth"
   printf '%s' "$2" > "$fake_gh_dir/rules"; echo "$3" > "$fake_gh_dir/rules.status"
   printf '%s' "$4" > "$fake_gh_dir/protection"; echo "$5" > "$fake_gh_dir/protection.status"
+  printf '%s' "${6:-{\"name\":\"main\",\"current_user_can_bypass\":\"never\"}}" > "$fake_gh_dir/ruleset"
 }
+# A ruleset (id 7) with all four rules, and the same as classic protection that binds admins.
+ruleset_rules='[{"type":"pull_request","ruleset_id":7},{"type":"non_fast_forward","ruleset_id":7},{"type":"deletion","ruleset_id":7},{"type":"required_status_checks","ruleset_id":7,"parameters":{"required_status_checks":[{"context":"checks"}]}}]'
+not_protected='{"message":"Branch not protected"}
+gh: Branch not protected (HTTP 404)'
 protection_check() { # prints the exit code, then the output
   local output status
   output=$(cd "$bp_repo" && PATH="$fake_bin:$PATH" FAKE_GH_DIR="$fake_gh_dir" bash scripts/check-branch-protection.sh "$@" 2>&1)
@@ -234,7 +257,7 @@ check "not GitHub: refuses" 1 "$(exit_of "$result")"
 check "not GitHub: says so" yes "$(says "$result" 'not a GitHub repository')"
 
 git -C "$bp_repo" remote set-url origin git@github.com:someone/app.git
-classic_protected='{"required_pull_request_reviews":{"required_approving_review_count":0},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false}}'
+classic_protected='{"required_pull_request_reviews":{"required_approving_review_count":0},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false},"enforce_admins":{"enabled":true},"required_status_checks":{"contexts":["checks"]}}'
 fake_answers 0 '[]' 0 "$classic_protected" 0
 result=$(protection_check)
 check "classic protection: passes" 0 "$(exit_of "$result")"
@@ -242,19 +265,44 @@ check "classic protection: names the repository from an ssh URL" yes "$(says "$r
 check "the check only reads (no method, no fields)" "" "$(grep -E -- '-X|--method|-f|-F' "$fake_gh_dir/calls")"
 
 git -C "$bp_repo" remote set-url origin https://github.com/someone/app.git
-fake_answers 0 '[{"type":"pull_request"},{"type":"non_fast_forward"},{"type":"deletion"}]' 0 '{"message":"Branch not protected"}
-gh: Branch not protected (HTTP 404)' 1
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1
 result=$(protection_check)
 check "ruleset protection: passes" 0 "$(exit_of "$result")"
 check "ruleset protection: names the repository from an https URL" yes "$(says "$result" 'someone/app')"
+check "ruleset protection: reads the ruleset's bypass" yes "$(grep -q 'repos/someone/app/rulesets/7' "$fake_gh_dir/calls" && echo yes || echo no)"
+
+# N2: protection the user (the admin) can bypass does not count.
+fake_answers 0 '[]' 0 "$(jq -c '.enforce_admins.enabled = false' <<<"$classic_protected")" 0
+result=$(protection_check)
+check "N2: classic, admins may bypass: refuses" 1 "$(exit_of "$result")"
+check "N2: classic, admins may bypass: says how to fix" yes "$(says "$result" 'Do not allow bypassing the above settings')"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 '{"name":"main","current_user_can_bypass":"always"}'
+result=$(protection_check)
+check "N2: ruleset you can bypass: refuses" 1 "$(exit_of "$result")"
+check "N2: ruleset you can bypass: names it" yes "$(says "$result" 'you can bypass them: main (7)')"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 '{"name":"main","current_user_can_bypass":"pull_requests_only"}'
+check "N2: ruleset bypass for pull requests: refuses" 1 "$(exit_of "$(protection_check)")"
+fake_answers 0 '[]' 0 "$(jq -c 'del(.required_status_checks)' <<<"$classic_protected")" 0
+result=$(protection_check)
+check "N2: no required check: refuses" 1 "$(exit_of "$result")"
+check "N2: no required check: says only that" yes "$(says "$result" 'not protected enough: the "checks" job must be a required status check.')"
+fake_answers 0 '[]' 0 "$(jq -c '.required_status_checks = {"contexts":[],"checks":[{"context":"checks","app_id":15368}]}' <<<"$classic_protected")" 0
+check "N2: required check in the newer checks list: passes" 0 "$(exit_of "$(protection_check)")"
+fake_answers 0 "$(jq -c 'map(select(.type != "required_status_checks"))' <<<"$ruleset_rules")" 0 "$not_protected" 1
+check "N2: ruleset without the required check: refuses" 1 "$(exit_of "$(protection_check)")"
+fake_answers 0 "$ruleset_rules" 0 "$not_protected" 1 'gh: Not Found (HTTP 404)'
+echo 1 > "$fake_gh_dir/ruleset.status"
+result=$(protection_check)
+check "N2: ruleset unreadable: refuses" 1 "$(exit_of "$result")"
+check "N2: ruleset unreadable: passes on gh's reason" yes "$(says "$result" 'could not read ruleset 7')"
 
 fake_answers 0 '[]' 0 'gh: Branch not protected (HTTP 404)' 1
 result=$(protection_check)
 check "unprotected: refuses" 1 "$(exit_of "$result")"
-check "unprotected: names every missing part" yes "$(says "$result" 'pull request; force pushes must be blocked; main must not be deletable')"
+check "unprotected: names every missing part" yes "$(says "$result" 'pull request; force pushes must be blocked; main must not be deletable; the "checks" job must be a required status check')"
 check "unprotected, setup: still refuses once there is a remote" 1 "$(exit_of "$(protection_check --setup)")"
 
-fake_answers 0 '[{"type":"pull_request"}]' 0 '{"required_pull_request_reviews":null,"allow_force_pushes":{"enabled":true},"allow_deletions":{"enabled":false}}' 0
+fake_answers 0 "$(jq -c 'map(select(.type != "non_fast_forward"))' <<<"$ruleset_rules")" 0 "$(jq -c '.allow_force_pushes.enabled = true | .required_pull_request_reviews = null' <<<"$classic_protected")" 0
 result=$(protection_check)
 check "force pushes allowed: refuses" 1 "$(exit_of "$result")"
 check "force pushes allowed: says only that" yes "$(says "$result" 'not protected enough: force pushes must be blocked.')"
@@ -285,6 +333,44 @@ check "loop runs the check before any task" yes "$(grep -q 'Run `bash scripts/ch
 check "settings allow the check" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(bash scripts/check-branch-protection.sh)")] | length' "$project/.claude/settings.json")"
 check "setup reports the check" yes "$(grep -q 'Branch protection: not checked yet' <<<"$(bash "$template/setup-project.sh" "$work_folder/bp-setup")" && echo yes || echo no)"
 check "review diff names the check as a check file" yes "$(grep -q 'scripts/check-branch-protection.sh' "$project/scripts/review-diff.sh" && echo yes || echo no)"
+
+echo "== merged tasks (N8)"
+mt_repo="$work_folder/mt-repo"
+git init -q -b main "$mt_repo"
+mkdir -p "$mt_repo/scripts"
+cp "$template/scripts/merged-tasks.sh" "$mt_repo/scripts/"
+mt() { git -C "$mt_repo" "$@" >/dev/null 2>&1; }
+git -C "$mt_repo" commit -q --allow-empty -m start
+mt branch t-01-empty
+mt switch -c t-02-merged; git -C "$mt_repo" commit -q --allow-empty -m work
+mt switch main; mt merge --no-ff -m "Merge pull request" t-02-merged
+mt switch -c t-03-open; git -C "$mt_repo" commit -q --allow-empty -m wip
+mt switch main
+mt branch t-04-empty-later
+mt_output=$(cd "$mt_repo" && bash scripts/merged-tasks.sh t-01-empty t-02-merged t-03-open t-04-empty-later t-05-none)
+check "N8: a branch with no commits is not merged" yes "$(grep -qx 'no-commits t-01-empty' <<<"$mt_output" && echo yes || echo no)"
+check "N8: git branch --merged would have listed it" yes "$(git -C "$mt_repo" branch --merged main | grep -q t-01-empty && echo yes || echo no)"
+check "N8: a merged branch is merged" yes "$(grep -qx 'merged t-02-merged' <<<"$mt_output" && echo yes || echo no)"
+check "N8: an open branch is not merged" yes "$(grep -qx 'not-merged t-03-open' <<<"$mt_output" && echo yes || echo no)"
+check "N8: a branch made after a merge, no commits" yes "$(grep -qx 'no-commits t-04-empty-later' <<<"$mt_output" && echo yes || echo no)"
+check "N8: a missing branch says so" yes "$(grep -qx 'missing t-05-none' <<<"$mt_output" && echo yes || echo no)"
+check "N8: blocked is its own status" yes "$(grep -q 'blocked (stopped on a question)' "$project/.agent/tasks.md" && echo yes || echo no)"
+check "N8: the loop no longer uses waiting for user for tasks" no "$(grep -Eq '(task to|in) .waiting for user' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
+check "N8: settings allow the script" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(bash scripts/merged-tasks.sh:*)")] | length' "$project/.claude/settings.json")"
+
+echo "== setup by project name"
+name_home="$work_folder/name-home"
+name_output=$(HOME="$name_home" bash "$template/setup-project.sh" my-app 2>&1)
+named="$name_home/Developer/my-app"
+check "a bare name makes ~/Developer/<name>" yes "$([ -f "$named/CLAUDE.md" ] && echo yes || echo no)"
+check "setup copies the rules" yes "$([ -f "$named/.agent/rules/coding-style.md" ] && [ -f "$named/.agent/rules/user-decisions.md" ] && echo yes || echo no)"
+rules_repo="$(cd "$template/../../.." && pwd)"
+if git -C "$rules_repo" rev-parse --verify --quiet main >/dev/null; then
+  check "rules are main's copy" yes "$(git -C "$rules_repo" show main:rules/user-decisions.md | cmp -s - "$named/.agent/rules/user-decisions.md" && echo yes || echo no)"
+fi
+check "setup reports the rules" yes "$(grep -q 'rule files to .agent/rules/' <<<"$name_output" && echo yes || echo no)"
+check "rules are not committed" no "$(git -C "$named" ls-files .agent/rules | grep -q . && echo yes || echo no)"
+check "a bad name is refused" refused "$(HOME="$name_home" bash "$template/setup-project.sh" 'bad name!' >/dev/null 2>&1 && echo made || echo refused)"
 
 echo "== reviewer guard"
 guard_decision() {
@@ -321,6 +407,23 @@ check "git show" deny "$(guard_decision "$(bash_call "git show HEAD")")"
 check "git -C . log" deny "$(guard_decision "$(bash_call "git -C . log")")"
 check "cat design" deny "$(guard_decision "$(bash_call "cat docs/design.md")")"
 check "cat app code (use Read)" deny "$(guard_decision "$(bash_call "cat src/app.js")")"
+# The rescan's N6 probes: each of these used to get past the guard.
+glob_call() { jq -nc --arg p "$1" --arg g "$2" '{tool_name: "Glob", tool_input: {path: $p, pattern: $g}}'; }
+grep_glob_call() { jq -nc --arg p "$1" --arg g "$2" '{tool_name: "Grep", tool_input: {pattern: "x", path: $p, glob: $g}}'; }
+mkdir -p "$project/src" "$work_folder/other/docs"
+ln -sf ../docs/design.md "$project/src/link.md"
+check "N6: read design with a double slash" deny "$(guard_decision "$(read_call "/$project/docs/design.md")")"
+check "N6: read design through a symlink" deny "$(guard_decision "$(read_call "$project/src/link.md")")"
+check "N6: read another project's docs" deny "$(guard_decision "$(read_call "$work_folder/other/docs/design.md")")"
+check "N6: glob climbs out of src" deny "$(guard_decision "$(glob_call src '../docs/*')")"
+check "N6: grep glob climbs out of src" deny "$(guard_decision "$(grep_glob_call src '../**')")"
+check "N6: glob with an absolute pattern" deny "$(guard_decision "$(glob_call src '/etc/*')")"
+check "N6: grep another project" deny "$(guard_decision "$(grep_call "$work_folder/other")")"
+check "N6: glob inside src allowed" allow "$(guard_decision "$(glob_call src '**/*.js')")"
+check "N6: grep with a file filter allowed" allow "$(guard_decision "$(grep_glob_call src '*.js')")"
+check "N6: grep regex with dots allowed" allow "$(guard_decision "$(jq -nc '{tool_name: "Grep", tool_input: {pattern: "a\\.\\.b", path: "src"}}')")"
+rm "$project/src/link.md"
+check "N7: review diff lists itself as a check file" yes "$(grep -q 'scripts/review-diff.sh' <<<"$(sed -n '/checks_and_kit_files=(/,/)/p' "$project/scripts/review-diff.sh")" && echo yes || echo no)"
 # The review's L5 probes: each of these used to get past the guard.
 for denied in "git diff main" "git branch -v" "cat doc*/design.md" 'find . -name "*.md" -exec cat {} +' \
               'grep -rn "" . --include=*.md' "ls -R" "bash scripts/review-diff.sh; cat docs/design.md" \

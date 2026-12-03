@@ -124,13 +124,17 @@ if grep -Eq -- "(^|[[:space:]/\"'=])\\.env(\\.[A-Za-z0-9_.-]+)?(\$|[[:space:]\"'
    || command_matches "${starts_command}security[[:space:]]+(find|dump|export)-" \
    || command_matches "${starts_command}(printenv|export[[:space:]]+-p|declare[[:space:]]+-[a-zA-Z]*x|compgen[[:space:]]+-e)${ends_word}" \
    || command_matches "${starts_command}env[[:space:]]*(\$|[;&|)])" \
-   || command_matches "${starts_command}(e|f)?grep[[:space:]]([^;&|]*[[:space:]])?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive|--dereference-recursive)[[:space:]]([^;&|]*[[:space:]])?(\\.|\\./|~|~/|/|\\\$HOME|\\\$\\{HOME\\})([[:space:];&|)]|\$)"; then
-  deny_tool_call "Agent kit: this command could read secrets (.env files, keys, credentials, the keychain or the environment). Agents never read secrets; search inside a source folder, and ask the user if something needs a secret."
+   || command_matches "${starts_command}(e|f)?grep[[:space:]]([^;&|]*[[:space:]])?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive|--dereference-recursive)[[:space:]]([^;&|]*[[:space:]])?(\\.|\\./|~|~/|/|\\\$HOME|\\\$\\{HOME\\})([[:space:];&|)]|\$)" \
+   || command_matches "${starts_command}rg[[:space:]]([^;&|]*[[:space:]])?(-[a-zA-Z]*u[a-zA-Z]*|--no-ignore[^[:space:]]*|--hidden|--unrestricted)([[:space:]]|\$)"; then
+  deny_tool_call "Agent kit: this command could read secrets (.env files, keys, credentials, the keychain or the environment). Agents never read secrets; search inside a source folder, or use git grep (it reads only tracked files), and ask the user if something needs a secret."
 fi
 
 # --- The computer itself: no system settings, no admin rights, no scheduled jobs.
 system_commands='sudo|su|doas|pkexec|defaults[[:space:]]+(write|delete|import|rename)|systemsetup|networksetup|scutil[[:space:]]+--set|pmset|csrutil|spctl|launchctl|tccutil|dscl|chsh|softwareupdate|nvram|kextload|kmutil|profiles[[:space:]]+(-[A-Za-z]|install|remove|renew|sync|validate)|osascript|diskutil[[:space:]]+(erase|partition|apfs|unmount)|systemctl|ufw|iptables|ip6tables|nft|firewall-cmd|crontab|useradd|userdel|usermod|groupadd|passwd|visudo|modprobe|insmod|rmmod|sysctl[[:space:]]+-w|update-alternatives|timedatectl|hostnamectl'
-if command_matches "${starts_command}(${system_commands})${ends_word}"; then
+# Only where a command starts (after a separator, inside bash -c '...', or after a wrapper such as env or
+# xargs), so "grep -n passwd src/auth.py" is not taken for the passwd command.
+command_position='(^|[;&|({`]|\$\(|(-c|eval)[[:space:]]+["'"'"'])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|env|command|exec|nohup|time|nice|xargs|builtin)[[:space:]]+)*([^[:space:];&|"'"'"']*/)?'
+if command_matches "${command_position}(${system_commands})${ends_word}"; then
   deny_tool_call "Agent kit: commands that change system settings, schedule jobs or need admin rights are not allowed. Ask the user to do it."
 fi
 if command_matches '(>|tee[[:space:]]+(-a[[:space:]]+)?)[[:space:]]*/(etc|Library|System|usr|boot|lib|opt|var/spool/cron)/'; then
@@ -153,10 +157,21 @@ if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rul
   deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review."
 fi
 
+# --- Kit projects: the user's approval. Only the user writes it, from their own terminal.
+if command_matches "agent-kit/approve\.sh" \
+   || { project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\.agent/approved\.md"; }; then
+  deny_tool_call "Agent kit: approving the task list and done checklist is the user's step (bash ~/.claude/agent-kit/approve.sh, from their own terminal). Ask the user."
+fi
+
 # --- Kit projects: the kit's own files (the reviewer's guard and instructions, agents,
 # skills, project rules). The review diff leaves them out, so a change would be unseen.
-if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(\\.claude/(hooks|agents|skills)|\\.claude([[:space:]\"';&|)]|\$)|CLAUDE\\.md)"; then
-  deny_tool_call "Agent kit: the project's .claude/hooks/, .claude/agents/, .claude/skills/ and CLAUDE.md are the kit's own files. Agents may not change them; the user does."
+kit_files="(^|[[:space:]/\"'=])(\\.claude/(hooks|agents|skills|commands)|\\.claude([[:space:]\"';&|)]|\$)|CLAUDE\\.md|\\.mcp\\.json)"
+if project_uses_agent_kit && command_writes_to "$kit_files"; then
+  deny_tool_call "Agent kit: the project's .claude/hooks/, agents/, skills/, commands/, .mcp.json and CLAUDE.md are the kit's own files. Agents may not change them; the user does."
+fi
+# git writes files too: restoring a kit file from another commit replaces it.
+if project_uses_agent_kit && command_matches "${git_command}(restore|checkout)[[:space:]][^;&|]*${kit_files}"; then
+  deny_tool_call "Agent kit: this git command would replace the kit's own files (.claude/, CLAUDE.md, .mcp.json). Agents may not change them; the user does."
 fi
 
 # --- Running code straight from the internet.
@@ -172,12 +187,16 @@ fi
 
 # --- Kit projects: the files that check the code. CI reruns them, so a weaker check is
 # the one way left to get bad code through; the user approves each change.
-if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(scripts/(check|scan-secrets|requirement-tests|check-branch-protection)\\.sh|\\.github/workflows)"; then
-  ask_user_first "Agent kit: this command changes a file that checks the code (scripts/check.sh, scan-secrets.sh, requirement-tests.sh, check-branch-protection.sh or .github/workflows/). Approve only if you expect this change."
+if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(scripts/(check|scan-secrets|requirement-tests|check-branch-protection|review-diff)\\.sh|\\.github/workflows)"; then
+  ask_user_first "Agent kit: this command changes a file that checks the code (scripts/check.sh, scan-secrets.sh, requirement-tests.sh, check-branch-protection.sh, review-diff.sh or .github/workflows/). Approve only if you expect this change."
+fi
+# A patch names no file on the command line, so it could change any of them.
+if project_uses_agent_kit && command_matches "(${starts_command}patch|${git_command}apply)${ends_word}"; then
+  ask_user_first "Agent kit: this command applies a patch, which can change any file, the kit's and the checks' included. Approve only if you expect this change."
 fi
 
 # --- Installs: allowed, but only after the user says yes.
-install_commands='brew[[:space:]]+(install|reinstall|upgrade|uninstall|tap)|npm[[:space:]]+(i|install|add|ci|uninstall|update)|pnpm[[:space:]]+(i|install|add|update)|yarn[[:space:]]+(add|install|global|upgrade)|pip3?[[:space:]]+install|python3?[[:space:]]+-m[[:space:]]+pip[[:space:]]+install|pipx[[:space:]]+install|uv[[:space:]]+(add|pip[[:space:]]+install|tool[[:space:]]+install)|gem[[:space:]]+install|cargo[[:space:]]+install|go[[:space:]]+install|npx|(apt|apt-get|dnf|yum|zypper|pacman|apk|snap|flatpak)[[:space:]]+([^;&|]*[[:space:]])?(install|add|remove|purge|upgrade|update|-S[a-z]*|refresh)'
+install_commands='brew[[:space:]]+(install|reinstall|upgrade|uninstall|tap)|npm[[:space:]]+(i|install|add|ci|uninstall|update)|pnpm[[:space:]]+(i|install|add|update)|yarn[[:space:]]+(add|install|global|upgrade)|pip3?[[:space:]]+install|python3?[[:space:]]+-m[[:space:]]+pip[[:space:]]+install|pipx[[:space:]]+install|uv[[:space:]]+(add|pip[[:space:]]+install|tool[[:space:]]+install)|gem[[:space:]]+install|cargo[[:space:]]+install|go[[:space:]]+install|npx|docker[[:space:]]+(image[[:space:]]+)?pull|(apt|apt-get|dnf|yum|zypper|pacman|apk|snap|flatpak)[[:space:]]+([^;&|]*[[:space:]])?(install|add|remove|purge|upgrade|update|-S[a-z]*|refresh)'
 if command_matches "${starts_command}(${install_commands})${ends_word}"; then
   ask_user_first "Agent kit: this command installs software. Approve only if it is expected."
 fi

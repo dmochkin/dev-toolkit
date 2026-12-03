@@ -1,6 +1,7 @@
 # dev-toolkit design
 
-Status: in use. Everything described here exists and works today.
+Status: in use. Everything described here is on `main` and tested by its scripts. Not yet
+proven in real use: the manager's daily jobs have not run against a real managed project.
 
 ## Purpose
 
@@ -162,7 +163,10 @@ Statuses:
   4. Latest release
   5. Release date of the latest release
   6. Used by (repos/projects)
-- Upgrades happen in a planned "stack migration", when all projects move together.
+- Upgrades happen in a planned "stack migration", when all projects move together. The one
+  exception is a security patch (UD-14): a patch release that fixes a published security
+  issue in a version a project uses may go into that project alone, as its own task,
+  between migrations.
 - Starts with the column headers only. Rows are added as projects are loaded with the kit.
 - Also lists the [stack templates](#stack-templates) that exist, per stack, so the user can
   see which to copy into a new project.
@@ -294,7 +298,9 @@ until the user approves it.
   usage that paused projects wait for at night. A project that resumed at night may still
   be working; both stay under the kit's usage gate.
 - The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
-  Each scheduled task the user sets up passes one of them.
+  The scheduled tasks' prompts are exactly `/manager daily` and `/manager weekly`, nothing
+  else. The manager's guard is loaded by the skill, so it runs only once the skill is
+  invoked; a prompt that does not invoke the skill would run with no guard.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
   work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
@@ -307,16 +313,28 @@ until the user approves it.
 - A run starts only if both the 5-hour and the weekly usage window are at 70% or below,
   the reading is fresh and extra usage is off (`scripts/usage-ok.sh`). Above that, it does
   not start, so it is not cut off half way.
+- The kit's usage gate applies to every session in dev-toolkit or one of its worktrees, the
+  user's own sessions included: the user chose this on 2026-12-03, for now.
 - The kit's usage gate applies to every session in dev-toolkit, as it does in kit projects:
   no fresh usage reading or extra usage on means every tool is refused, and 80% is a hard
   stop. dev-toolkit has no `.agent/` folder, so the gate refuses there but never pauses.
 - Runs keep no state of their own. Nothing is marked "applied", "carried over" or
   "answered" in any file: every run works it out again from the files and git
   (`scripts/carry-over.sh`), so a run that stops half way, or runs twice, does no harm, and
-  a missed run needs no catch-up.
+  a missed run needs no catch-up. An item counts as applied when a commit message on `main`
+  holds `Manager-Item: <id>` anywhere, so a squash merge that folds several items still
+  counts.
+- What earlier runs settled is read by `scripts/history.sh`, from every earlier file:
+  rejected items, answered and dismissed questions, the source files already collected
+  (each daily file lists them under "Collected"), and the old wordings of changed or
+  removed rules. The model reads that short output, never the whole history, and nothing is
+  stored that could drift from the files.
+- The weekly run does not touch the branch: it writes only git-ignored files, so a dirty
+  tree or a second open manager branch never stops the subscription check (UD-08).
 - The mechanical jobs are scripts in `.claude/skills/manager/scripts/`, tested by
   `tests/test-manager.sh`: the usage check, the branch, the project list, the pin check,
-  carry-over, re-proposals, distribution, the release lookup and the notification. The
+  carry-over, the history of earlier runs, re-proposals, distribution, the release lookup
+  and the notification. The
   model keeps the judgement: collecting and wording proposals, applying approved items,
   and acting on answers.
 - The manager commits to dev-toolkit on its own branch, never on `main`. The user pushes
@@ -330,18 +348,29 @@ until the user approves it.
 
 The manager is the one agent that reaches outside its own folder, so its reach is enforced
 by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill and the
-`manager-opus` agent load it in their frontmatter, so it runs only while the manager works;
-the kit's global guards run as well.
+`manager-opus` agent load it in their frontmatter; the kit's global guards run as well.
 
+- A skill's hooks start when the skill is invoked and stay until the session ends. So the
+  scheduled prompts invoke the skill directly (above), and the skill's first step checks
+  that the guard is active: it runs `uname -s`, which only the guard refuses, and stops if
+  the command runs. A session where you ran `/manager` yourself stays under the guard until
+  it ends: start a new session for other work.
 - File writes: only `rules/`, `management/` and `quickstart/stack-templates/` in dev-toolkit,
-  and `.agent/rules/` or `.agent/rules-incoming/` in a project. Paths are resolved first
+  and `.agent/rules-incoming/` in a project (never `.agent/rules/`: rules reach it only
+  through the project's `take-rules.sh`). Paths are resolved first
   (`..` and symlinks), so they cannot be dressed up. In `management/recommendations/`, only
   this run's files, the ones named with today's date: earlier files are the user's record.
 - Bash: an allow-list. Reading commands (`ls`, `cat`, `grep`, `find` without `-exec` or
-  `-delete`, ...), safe git commands (status, log, show, diff, add, commit, checkout,
-  listing branches, `pull --ff-only`, fetch without a refspec), and the scripts in
-  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables.
-- Other tools: reading, searching, web search, the usage tool, and the `manager-opus` agent.
+  `-delete`, `sort` and `uniq` without an output file, ...), safe git commands (status, log,
+  show, diff, add, commit without `--amend`, checkout or switch to an existing branch,
+  listing branches, `pull --ff-only`, a plain fetch), and the scripts in
+  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables,
+  no quoted options.
+- git works on dev-toolkit only: `-C` must name it, `cd` stays inside it, and git is refused
+  when the session's folder is elsewhere. Options that run a program or write a file
+  (`--upload-pack`, `--exec`, `--output`, `--ext-diff`) are refused on every command.
+- Other tools: reading, searching, web search, the usage tool, the task list, questions to
+  the user, and the `manager-opus` agent.
   Scheduled tasks, other agents and every other tool are refused.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
@@ -441,11 +470,14 @@ Runs with the daily run.
 
 ### 5. Release check
 
-Runs weekly, after the subscription check, and only if that check passed. Uses web search,
-unless Anthropic's docs or the user say it is outside the subscription. Packages on PyPI
-or npm, and projects with GitHub releases, are looked up in their registry by
-`scripts/release-lookup.sh`, exactly and without web search; the rest (base images, Python
-itself) on their own release pages. It writes only the
+Runs weekly, after the subscription check, and only if that check passed.
+`scripts/release-lookup.sh` looks items up exactly, without web search: packages on PyPI and
+npm, projects with GitHub releases, languages, runtimes and databases on endoflife.date
+(newest release, or the latest patch of the cycle in use), and base images on Docker Hub
+(newest version tag). Only what none of these cover is looked up on its own release page,
+with web search unless Anthropic's docs or the user say it is outside the subscription. For
+each version in use it also looks up the latest patch of the same cycle, and flags a newer
+patch that fixes a published security issue, so the user can decide to take it (UD-14). It writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the
@@ -521,8 +553,12 @@ These kit changes came from this design. All of them are in the kit and covered 
   pull request the user merges on GitHub.
 - The build loop runs the project's `scripts/check-branch-protection.sh` before any task
   (UD-10). Through read-only `gh api` calls, it checks that `main` takes changes only
-  through pull requests, blocks force pushes and cannot be deleted, from classic branch
-  protection or a ruleset. With no remote, `gh` missing or not logged in, or protection off,
+  through pull requests, requires the `checks` CI job, blocks force pushes and cannot be
+  deleted, from classic branch protection or a ruleset. Only protection that binds the
+  user counts, since agents use the user's credentials: classic protection with "Do not
+  allow bypassing the above settings" (`enforce_admins`), or a ruleset GitHub reports the
+  user can never bypass (`current_user_can_bypass` is `never`). Private repositories need
+  a paid GitHub plan for this; the user has GitHub Pro. With no remote, `gh` missing or not logged in, or protection off,
   it stops the loop and says what is missing. `setup-project.sh` runs it with `--setup`,
   where no remote yet is fine. The agent runs only the script, so the guard needs no change.
 - The guards are a safety net, not a guarantee: a command can always be spelled in a way no
@@ -534,20 +570,39 @@ These kit changes came from this design. All of them are in the kit and covered 
   - `file-guard.sh` compares real paths (links followed, `..` gone), so
     `~/.claude/../.claude/agent-kit` is still the kit.
 - In a kit project, a change to `scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh` or
-  `.github/workflows/` needs the user's yes, from both
-  guards, because a weaker check is the one way left to get bad code past CI.
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`,
+  `scripts/review-diff.sh` or `.github/workflows/` needs the user's yes, from both guards,
+  because a weaker check is the one way left to get bad code past CI. `review-diff.sh` is
+  one of them because it decides what the reviewer sees. Applying a patch (`patch`,
+  `git apply`) asks too, since a patch can change any file.
+- The kit's own files in a project (`.claude/hooks/`, `agents/`, `skills/`, `commands/`,
+  `.mcp.json`, `CLAUDE.md`) are refused to agents, also through `git restore` or
+  `git checkout <commit> -- <file>`.
+- The usage gate resolves a path before it lets a file in `.agent/` through while paused or
+  over the hard stop, so `.agent/../src/app.py` is not taken for one.
+- The approval of a project's task list and done checklist is `.agent/approved.md`, which
+  only the user writes, with `~/.claude/agent-kit/approve.sh`. Both guards refuse agents
+  the file and the script, so an agent cannot approve its own plan; the build loop starts
+  only when the file holds both approvals.
+- The reviewer guard resolves every Read, Grep and Glob path (`..`, double slashes,
+  symlinks) and refuses one outside the project; a Glob pattern or Grep file filter may not
+  hold `..` or an absolute path.
 - `bash-guard.sh` also refuses: `git` and `gh` called by a path, git options with separate
   values (`--work-tree . push`), aliases, remote and push URL changes, `gh repo`
   create/fork/edit/delete, `gh gist`, `gh release` changes, writing `gh api` calls, any
   `core.hooksPath` or `GIT_CONFIG_*` setting, any `.githooks` path, `.env` files with any
   suffix (but `.example`, `.sample`, `.template`) and globs that match them, recursive greps
-  of the project root or home, reading the environment (`printenv`, a bare `env`), and any
+  of the project root or home (`git grep` reads only tracked files and is fine), `rg` with
+  its ignore rules off (`-u`, `--no-ignore`, `--hidden`), reading the environment
+  (`printenv`, a bare `env`), and any
   writer in a command that names `~/.claude`, the kit or a settings file. It asks before a
-  download is run in the same command, and refuses one run straight in a shell.
+  download is run in the same command, and refuses one run straight in a shell. It asks
+  before `docker pull`, which CS-20 counts as an install.
 - It allows a commit message that contains `-n`, a search for a key's name
   (`grep -rn OPENAI_API_KEY src/`; only setting or reading a key's value is refused), and the
   word `profiles` (only the macOS `profiles` command with a subcommand or flag is refused).
+  System commands count only where a command starts, so `grep -n passwd src/auth.py` is
+  fine.
 - The kit runs on macOS and Linux (UD-09): notifications use `osascript` on macOS and
   `notify-send` on Linux when it is there, and the hooks refuse Linux system commands
   (`systemctl`, `crontab`, firewalls) and ask before `apt`, `dnf`, `snap` and other

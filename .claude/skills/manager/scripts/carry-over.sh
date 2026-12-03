@@ -9,8 +9,9 @@
 #   - [ ] I-2026-12-01-03 · <item text>
 #   - [ ] Q-2026-12-01-01 · <question>
 #     Answer: <the user's answer>
-# An item is applied when its id is in a "Manager-Item:" commit trailer on main, and waits
-# for the user's merge when the trailer is only on this run's branch.
+# An item is applied when a commit message on main holds "Manager-Item: <id>" (anywhere, so a
+# squash merge still counts), and waits for the user's merge when it is only on this run's
+# branch.
 #
 # Prints one tab-separated line per entry:
 #   source    <file>
@@ -47,8 +48,11 @@ for file in "$recommendations_dir"/*-subscription-check.md "$recommendations_dir
   fi
 done
 
+# The whole message, not only its trailer block: a squash merge folds several commits into
+# one message, and only its last lines count as trailers.
 trailer_ids() {
-  git -C "$toolkit_dir" log "$1" --format="%(trailers:key=$ITEM_TRAILER,valueonly)" 2>/dev/null \
+  git -C "$toolkit_dir" log "$1" --format=%B 2>/dev/null \
+    | grep -oE "$ITEM_TRAILER:[[:space:]]*[IQ]-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+" \
     | grep -oE '[IQ]-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+'
 }
 ids_on_main=$(trailer_ids main)

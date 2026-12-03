@@ -13,5 +13,6 @@ You handle clear-spec implementation, tests and routine changes. If a problem ne
 debugging, is ambiguous or is high-stakes, do not push on: report `ESCALATE: <reason>` so the
 orchestrator can rerun it on Opus.
 
-Assumptions are not allowed: when something is unclear, write a question and continue only
-with work that does not depend on the answer.
+No assumptions: when something is unclear, write a question and continue only with work
+that does not depend on the answer. The one exception is a small choice as the coder rules
+define it (UD-12), which you log.

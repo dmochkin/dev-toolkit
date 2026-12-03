@@ -9,9 +9,21 @@ except the reviewer (it works without this file on purpose).
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the dev-toolkit
   manager's daily and weekly runs). Agents never create or change scheduled
-  tasks themselves.
-- ASSUMPTIONS ARE NOT ALLOWED. If anything is unclear, write a question in
-  `.agent/questions.md` (format is in that file) and show it in the session too.
+  tasks themselves. The one exception is the build loop's one-time wake-up after a usage
+  pause (`CronCreate`, agent-loop section 4): it fires once, sends only
+  `AGENT-KIT-AUTO-RESUME`, and ends with the session.
+- No assumptions, with one narrow exception (UD-12). If anything is unclear, write a
+  question in `.agent/questions.md` (format is in that file) and show it in the session too.
+- The exception, a small choice: you may pick yourself only when ALL of these hold.
+  - Nothing settles it: not `docs/prd.md`, `docs/design.md`, `.agent/rules/` or an answer.
+  - It is easy to undo and stays inside the task's code: no public interface or API, data
+    format, database schema, stored data, dependency, or setting the user sets.
+  - It has no effect on security, secrets, cost or usage, licences, or anything the user
+    sees that the spec describes.
+
+  Examples: a private helper's name, the order of independent steps, a log message's
+  wording, test data values. Log every small choice (`.agent/questions.md`, "Small choices
+  made") and name it in the commit message. When in doubt, it is a question.
 - If blocked: continue other work that does not depend on the answer. If nothing can
   continue: FULL STOP, list the open questions, and wait.
 - The rules in `.agent/rules/` (`coding-style.md`, `user-decisions.md`) are settled.
@@ -58,7 +70,9 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
 | `scripts/requirement-tests.sh` | Spec check: lists the tests named after each PRD requirement id | yes |
-| `scripts/check-branch-protection.sh` | Checks that `main` is protected on GitHub; the build loop runs it before any task | yes |
+| `scripts/check-branch-protection.sh` | Checks that `main` is protected on GitHub, for admins too; the build loop runs it before any task | yes |
+| `scripts/merged-tasks.sh` | Says which task branches the user merged into `main`; the orchestrator sets those tasks `done` | yes |
+| `scripts/review-diff.sh` | Prints the diff the reviewer sees, and lists changes to the checks and kit files | yes |
 | `.github/workflows/checks.yml` | CI: the secret scan and `scripts/check.sh` again on every pull request | yes |
 
 ## Git
@@ -67,7 +81,10 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 - The pre-commit hook scans for secrets and runs `scripts/check.sh`. Fix what it reports.
   CI runs both again on every pull request.
 - A change to the files that check the code (`scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `.github/workflows/`) needs the user's yes; a hook asks.
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `scripts/review-diff.sh`,
+  `.github/workflows/`) needs the user's yes; a hook asks.
+- The kit's own files (`.claude/hooks/`, `agents/`, `skills/`, `commands/`, `.mcp.json`,
+  `CLAUDE.md`) are the user's to change; the hooks refuse agents' changes.
 - Pushing to `origin` fails on purpose (its push URL is `no_push`). The user pushes.
 
 ## Models

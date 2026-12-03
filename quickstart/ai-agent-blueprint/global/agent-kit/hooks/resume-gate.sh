@@ -2,7 +2,8 @@
 # UserPromptSubmit hook, in projects that use the agent kit.
 #
 # Decides whether a paused project may start working again:
-#   - the user answers "go" / "continue" / "resume" / "yes"  -> pause lifted
+#   - the user answers "go" / "continue"  -> pause lifted. Not "yes": that is the answer to
+#     too many other questions (UD-13).
 #   - an in-session wake-up sends AUTO_RESUME_MESSAGE:
 #       at night, after the reset time  -> pause lifted
 #       during the day                  -> stays paused, user is asked "Cap reset, continue work?"
@@ -28,7 +29,7 @@ lift_pause() {
 }
 
 case "$short_answer" in
-  go|"go ahead"|continue|"continue work"|resume|yes)
+  go|"go ahead"|continue|"continue work")
     lift_pause
     add_context "UserPromptSubmit" "Agent kit: the user lifted the pause (it was: $reason). First call $USAGE_TOOL_NAME to get a fresh reading; the ${WRAP_UP_AT_PERCENT}%/${HARD_STOP_AT_PERCENT}% limits still apply. Then continue from the latest plan in .agent/plans/."
     ;;
@@ -44,7 +45,7 @@ if [ "$prompt" = "$AUTO_RESUME_MESSAGE" ]; then
     add_context "UserPromptSubmit" "Agent kit: night auto-resume. The pause is lifted (it was: $reason). First call $USAGE_TOOL_NAME to get a fresh reading; if usage is still at or over ${WRAP_UP_AT_PERCENT}%, pause again. Then continue from the latest plan in .agent/plans/."
   fi
   send_notification "Cap reset, continue work?" "$(basename "$CLAUDE_PROJECT_DIR"): usage limit reset. Open questions: $open_questions." "Agent kit: cap reset, continue work? Open questions: $open_questions."
-  add_context "UserPromptSubmit" "Agent kit: the usage limit has reset, but it is daytime, so work does not resume on its own. Use no tools except reading .agent/questions.md. Show the user exactly 'Cap reset, continue work?' followed by the open questions from .agent/questions.md, then stop and wait."
+  add_context "UserPromptSubmit" "Agent kit: the usage limit has reset, but it is daytime, so work does not resume on its own. Use no tools except reading .agent/questions.md. Show the user exactly 'Cap reset, continue work? Reply go to continue.' followed by the open questions from .agent/questions.md, then stop and wait."
 fi
 
 add_context "UserPromptSubmit" "Agent kit: work on this project is paused ($reason). It resumes only when the user answers 'go' or 'continue'. Answer the user's message; tools other than reading and writing .agent/ files are refused while paused."

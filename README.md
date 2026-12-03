@@ -15,10 +15,21 @@ are git-ignored.
 | `management/stack.md` | Pick the exact version of every tool, package and base image. Git-ignored; `stack-sample.md` shows its layout. |
 | `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
-| `quickstart/ai-agent-blueprint/tests/` | Test the kit's hooks, installer and project template after any kit change: `bash quickstart/ai-agent-blueprint/tests/test-hooks.sh` and `bash quickstart/ai-agent-blueprint/tests/test-template.sh`. They use throwaway folders, never your real `~/.claude`. |
+| `quickstart/ai-agent-blueprint/tests/` and `tests/` | The three test suites (kit hooks, project template, manager), run after any change; see the runbook. They use throwaway folders, never your real `~/.claude`. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
 | `.claude/skills/manager/` | Run the manager agent: `/manager daily` or `/manager weekly`. |
 | `docs/design.md` | How dev-toolkit works, including the manager agent. |
+
+## What it needs
+
+- macOS or Linux, `git`, `jq` and `bash`.
+- The Claude desktop app, for its usage tool (`mcp__ccd_session_mgmt__get_usage`). The kit's
+  usage gate refuses work without a fresh reading from it, so outside the desktop app every
+  gated session stops. `quickstart/ai-agent-blueprint/tests/fixtures/` holds a real answer
+  of the tool, so a change in its shape fails the tests.
+- The GitHub CLI (`gh`), logged in, for the branch protection check (UD-10). Private
+  repositories need a paid GitHub plan for branch protection.
+- Docker, for the projects' checks (UD-04).
 
 ## How it is used
 
@@ -26,7 +37,8 @@ are git-ignored.
 - **Rules:** every file in `rules/` is what project agents work from. Each project keeps a
   copy in its git-ignored `.agent/rules/` folder.
 - **Versions:** take them from `management/stack.md`. Upgrades happen in a planned stack
-  migration, when all projects move together.
+  migration, when all projects move together. A security patch may go into one project on
+  its own, between migrations (UD-14).
 - **Stack templates:** a project commits its own copy, because its checks run in Docker and
   must see the files in a fresh clone. It takes changes in a stack migration.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
@@ -37,8 +49,9 @@ runbook below is the same work done by hand.
 
 ## Runbook
 
-Every change to dev-toolkit goes on a branch made from `main`. The user pushes the branch,
-opens a pull request on GitHub, reviews it there and merges it. Nobody pushes to `main`
+Every change to dev-toolkit goes on a branch made from `main`. The user reviews the branch
+locally, then pushes it, opens a pull request and merges it on GitHub once the checks pass
+(UD-11). Nobody pushes to `main`
 directly. The "Tests" workflow runs the three test suites on Linux for every pull request;
 run them locally too:
 
@@ -78,8 +91,11 @@ id" and raise that line by one.
 
 ### Copy the rules into a project
 
-Copy every file in `rules/` over the project's `.agent/rules/` copies. A plain overwrite:
-the master always wins, and projects keep no local additions.
+`setup-project.sh` copies them from `main` when it creates a project. After that the
+manager stages new copies in each project's `.agent/rules-incoming/`, and the project's
+agents take them in at their next task. By hand: copy every file in `rules/` (from `main`)
+into the project's `.agent/rules-incoming/`. A plain overwrite: the master always wins, and
+projects keep no local additions.
 
 ### Add a project
 

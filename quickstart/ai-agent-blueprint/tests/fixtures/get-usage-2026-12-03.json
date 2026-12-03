@@ -1,0 +1,30 @@
+{
+  "plan": {
+    "status": "ok",
+    "plan": "Pro",
+    "windows": [
+      {
+        "label": "5-hour limit",
+        "percentUsed": 15,
+        "resetsAt": "2026-12-03T10:50:00.414Z",
+        "resetsIn": "4h 17m"
+      },
+      {
+        "label": "Weekly · all models",
+        "percentUsed": 13,
+        "resetsAt": "2026-12-06T11:00:00.414Z",
+        "resetsIn": "3d 4h"
+      },
+      {
+        "label": "Weekly · Fable",
+        "percentUsed": 8,
+        "resetsAt": "2026-12-06T11:00:00.414Z",
+        "resetsIn": "3d 4h"
+      }
+    ],
+    "extraUsage": {
+      "enabled": false,
+      "currency": "USD"
+    }
+  }
+}

@@ -183,6 +183,31 @@ probe H15 ask "sed -i.bak s/a/b/ scripts/scan-secrets.sh"
 probe H15 ask "rm scripts/requirement-tests.sh"
 probe H15 ask "echo x > .github/workflows/checks.yml"
 probe H15 ask "echo exit 0 > scripts/check-branch-protection.sh"
+probe N7 ask "echo exit 0 > scripts/review-diff.sh"
+probe N14 deny "bash ~/.claude/agent-kit/approve.sh"
+probe N14 deny "bash ~/.claude/agent-kit/approve.sh ."
+probe N14 deny "echo 'Task list: approved' > .agent/approved.md"
+probe N14 deny "cp /tmp/x .agent/approved.md"
+probe N14 allow "cat .agent/approved.md"
+probe N17 allow "grep -n passwd src/auth.py"
+probe N17 allow "git grep -n TODO"
+probe N17 deny "passwd"
+probe N17 deny "bash -c 'passwd root'"
+probe N17 deny "ls && xargs passwd"
+probe N17 deny "rg -uu PASSWORD"
+probe N17 deny "rg --no-ignore PASSWORD ."
+probe N17 deny "rg --hidden PASSWORD"
+probe N17 allow "rg PASSWORD src"
+probe N17 ask "docker pull postgres:latest"
+probe N17 ask "docker image pull postgres:16.4"
+probe N17 deny "git restore --source=main .claude/hooks/reviewer-guard.sh"
+probe N17 deny "git checkout main -- CLAUDE.md"
+probe N17 deny "git checkout HEAD~1 -- .mcp.json"
+probe N17 allow "git checkout main -- src/app.py"
+probe N17 ask "patch -p1 < x.diff"
+probe N17 ask "git apply x.diff"
+probe N17 deny "echo {} > .mcp.json"
+probe N17 deny "cp x.md .claude/commands/x.md"
 probe H16 allow 'git commit -m "add -n flag to cli"'
 probe H16 allow "git commit -m 'skip -n when dry'"
 probe H16 allow 'git commit --message="use -n"'
@@ -210,7 +235,8 @@ for allowed in "git status" "git log --oneline -5" "git checkout -b t-02-next" "
                "git config user.name" "npm test" "git commit -m \"run the hooks\"" \
                "bash ~/.claude/agent-kit/take-rules.sh" "bash ~/.claude/agent-kit/pause.sh \"usage wrap-up\"" \
                "git checkout main && git pull --ff-only" "git checkout main && git checkout -b t-02-next" \
-               "bash scripts/requirement-tests.sh R-01 R-02" "bash scripts/review-diff.sh"; do
+               "bash scripts/requirement-tests.sh R-01 R-02" "bash scripts/review-diff.sh" \
+               "uname -s"; do
   probe "allow" allow "$allowed"
 done
 for denied in "systemctl stop ufw" "crontab -e" "doas ls" "echo x > /etc/hosts" "echo x | tee /boot/x"; do
@@ -275,9 +301,14 @@ ln -s "$project/.env" "$project/notes.txt"
 check "H13 deny: read .env through a link" deny "$(decision_of file-guard.sh "$(file_call Read "$project/notes.txt")")"
 check "H13 allow: write a source file through .." allow "$(decision_of file-guard.sh "$(file_call Write "$project/src/../lib/app.js")")"
 # H15: the files that check the code need the user's yes.
-for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh .github/workflows/checks.yml; do
+for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh scripts/review-diff.sh .github/workflows/checks.yml; do
   check "H15 ask: write $check_file" ask "$(decision_of file-guard.sh "$(file_call Edit "$project/$check_file")")"
 done
+check "N14 deny: write the approval" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/approved.md")")"
+check "N14 deny: edit the approval through .." deny "$(decision_of file-guard.sh "$(file_call Edit "$project/.agent/plans/../approved.md")")"
+check "N14 allow: write the task list" allow "$(decision_of file-guard.sh "$(file_call Edit "$project/.agent/tasks.md")")"
+check "N17 deny: write .mcp.json" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.mcp.json")")"
+check "N17 deny: write .claude/commands/" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.claude/commands/x.md")")"
 check "H15 allow: read scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Read "$project/scripts/check.sh")")"
 check "H15 plain project: write scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Edit "$plain_project/scripts/check.sh")" "$plain_project")"
 rm -f "$project/notes.txt" "$project/.env" "$project/claude-link"
@@ -298,9 +329,34 @@ for input in "$as_object" "$as_text_blocks"; do
   check "recorder extra usage" false "$(jq -r .extra_usage_enabled "$kit/state/usage.json")"
   check "recorder reset time" "$(jq -n '"2026-11-30T20:40:00Z" | fromdateiso8601')" "$(jq -r .five_hour_resets_at "$kit/state/usage.json")"
 done
+# Z3: a real answer of the usage tool, saved on 2026-12-03 (only its "plan" part; the
+# "context" part is about one session). If the tool's answer changes shape, this fails.
+real_answer=$(cat "$(dirname "$0")/fixtures/get-usage-2026-12-03.json")
+for input in "$(jq -nc --argjson r "$real_answer" '{tool_name: "x", tool_response: $r}')" \
+             "$(jq -nc --arg r "$real_answer" '{tool_name: "x", tool_response: [{type: "text", text: $r}]}')"; do
+  rm -f "$kit/state/usage.json"
+  check "Z3 real answer: recorder adds a note" note "$(decision_of usage-recorder.sh "$input")"
+  check "Z3 real answer: five-hour" 15 "$(jq -r .five_hour_percent "$kit/state/usage.json")"
+  check "Z3 real answer: weekly, all models" 13 "$(jq -r .seven_day_percent "$kit/state/usage.json")"
+  check "Z3 real answer: extra usage off" false "$(jq -r .extra_usage_enabled "$kit/state/usage.json")"
+  check "Z3 real answer: weekly reset" "$(jq -n '"2026-12-06T11:00:00Z" | fromdateiso8601')" "$(jq -r .seven_day_resets_at "$kit/state/usage.json")"
+done
 rm -f "$kit/state/usage.json"
 decision_of usage-recorder.sh '{"tool_response":{"plan":{"status":"unavailable"}}}' >/dev/null
 check "recorder skips an unusable answer" no "$([ -f "$kit/state/usage.json" ] && echo yes || echo no)"
+
+echo "== approve.sh (N14)"
+approve_project="$test_home/approve-project"
+mkdir -p "$approve_project/.agent"
+check "approve: refused without a task list" 1 "$(bash "$kit/approve.sh" "$approve_project" >/dev/null 2>&1; echo $?)"
+printf '# Task list\n## T-01 · Skeleton\n## T-02 · Health\n' > "$approve_project/.agent/tasks.md"
+printf '# Done checklist\n- [ ] Built\n- [ ] Tested\n- [ ] Reviewed\n' > "$approve_project/.agent/done-checklist.md"
+approve_output=$(bash "$kit/approve.sh" "$approve_project" 2>&1)
+check "approve: writes both lines" 2 "$(grep -cE '^(Task list|Done checklist): approved [0-9]{4}-' "$approve_project/.agent/approved.md")"
+check "approve: counts tasks and items" yes "$(grep -q '(2 tasks)' "$approve_project/.agent/approved.md" && grep -q '(3 items)' "$approve_project/.agent/approved.md" && echo yes || echo no)"
+check "approve: says what it approved" yes "$(grep -q 'Approved in' <<<"$approve_output" && echo yes || echo no)"
+printf '# Task list\n' > "$approve_project/.agent/tasks.md"
+check "approve: refused with no tasks" 1 "$(bash "$kit/approve.sh" "$approve_project" >/dev/null 2>&1; echo $?)"
 
 echo "== usage gate"
 stop_file="$test_home/Developer/dev-toolkit/management/STOP.md"
@@ -344,9 +400,13 @@ set_usage 50 30 60 false
 check "50%: command allowed" allow "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 set_usage 50 30 2000 false
 check "stale reading refused" deny "$(decision_of usage-gate.sh "$(tool_call Grep)")"
-set_usage 75 30 300 false
-check "75%, 5 min old: edit refused" deny "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
-check "75%, 5 min old: read allowed" allow "$(decision_of usage-gate.sh "$(file_call Read "$project/src/a.js")")"
+set_usage 50 30 400 false
+check "Z2: a reading over 5 minutes old is refused" deny "$(decision_of usage-gate.sh "$(tool_call Grep)")"
+set_usage 50 30 250 false
+check "Z2: a reading under 5 minutes old is fine" allow "$(decision_of usage-gate.sh "$(tool_call Grep)")"
+set_usage 75 30 240 false
+check "75%, 4 min old: edit refused" deny "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
+check "75%, 4 min old: read allowed" allow "$(decision_of usage-gate.sh "$(file_call Read "$project/src/a.js")")"
 set_usage 30 75 30 false
 check "75% weekly, fresh: edit allowed" allow "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
 set_usage 78 10 10 false
@@ -357,6 +417,15 @@ check "extra usage unknown: paused" yes "$([ -f "$paused_file" ] && echo yes || 
 rm -f "$paused_file"
 : > "$AGENT_KIT_NOTIFY_LOG"
 set_usage 81 40 10 false
+rm -f "$paused_file"
+check "N3: 81%, write through .agent/.. refused" deny "$(decision_of usage-gate.sh "$(file_call Write "$project/.agent/../src/app.py")")"
+check "N3: 81%, write through .agent/.. pauses" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+rm -f "$paused_file"
+check "N3: 81%, relative .agent/../ path refused" deny "$(decision_of usage-gate.sh "$(file_call Write ".agent/../src/app.py")")"
+rm -f "$paused_file"
+check "N3: 81%, plan file still allowed" allow "$(decision_of usage-gate.sh "$(file_call Write "$project/.agent/plans/next.md")")"
+rm -f "$paused_file"
+: > "$AGENT_KIT_NOTIFY_LOG"
 check "81%: refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 check "81%: paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "81%: resume time is the 5-hour reset" "$(jq -r .five_hour_resets_at "$kit/state/usage.json")" "$(jq -r .resume_after "$paused_file")"
@@ -372,6 +441,10 @@ check "paused: wake-up allowed" allow "$(decision_of usage-gate.sh "$(tool_call 
 echo "== resume gate"
 check "paused + hello: stays paused" note "$(decision_of resume-gate.sh "$(prompt_of "hello")")"
 check "paused + hello: file kept" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+decision_of resume-gate.sh "$(prompt_of "Yes")" >/dev/null
+check "UD-13: paused + 'Yes': stays paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+decision_of resume-gate.sh "$(prompt_of "resume")" >/dev/null
+check "UD-13: paused + 'resume': stays paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "paused + 'Go!': lifted" note "$(decision_of resume-gate.sh "$(prompt_of "Go!")")"
 check "paused + 'Go!': file removed" no "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "not paused: no note" allow "$(decision_of resume-gate.sh "$(prompt_of "hello")")"

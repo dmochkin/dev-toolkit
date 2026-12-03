@@ -10,8 +10,9 @@ HARD_STOP_AT_PERCENT=80  # every tool call is refused
 STRICT_CHECK_ABOVE_PERCENT=70
 STRICT_USAGE_READING_MAX_AGE_SECONDS=120
 
-# Below the strict level, a reading older than this is treated as unknown.
-USAGE_READING_MAX_AGE_SECONDS=1800
+# Below the strict level, a reading older than this is treated as unknown. Five minutes:
+# usage can climb fast, and an older reading could hide a jump past the hard stop.
+USAGE_READING_MAX_AGE_SECONDS=300
 
 # Hours (24h, local time) when work may resume on its own after a cap reset.
 # 23 to 5 means 11:00 PM up to 4:59 AM.

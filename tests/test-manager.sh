@@ -90,10 +90,13 @@ done
 decisions="$repo/rules/user-decisions.md"
 for decision in "UD-06. Rules are distributed by plain overwrite" "UD-07. Spec check by requirement ids" \
                 "UD-08. The weekly subscription check may stop all work" "UD-09. The kit runs on macOS and Linux" \
-                "UD-10. Branch protection on main, checked before work starts"; do
+                "UD-10. Branch protection on main, checked before work starts" \
+                "UD-11. The user reviews code locally, before pushing"; do
   check "decision recorded: $decision" yes "$(grep -qF "## $decision" "$decisions" && echo yes || echo no)"
 done
 check "every 2026-12-02 decision has a reason" 5 "$(awk '/^## UD-(06|07|08|09|10)\./ { id = $2 } id && /^- Reasons?:/ { n++; id = "" } END { print n }' "$decisions")"
+check "UD-11 has a reason" yes "$(awk '/^## UD-11\./ { inside = 1 } inside && /^- Reason/ { print "yes"; exit }' "$decisions")"
+check "UD-10 records the GitHub plan" yes "$(grep -q 'user has GitHub Pro' "$decisions" && echo yes || echo no)"
 check "Windows is recorded as a future improvement" yes "$(grep -q 'Windows is a future improvement' "$decisions" && echo yes || echo no)"
 check "discarded list is keyed by id" yes "$(grep -q '^| Id | Date and time | File | Old wording | New wording |' "$discarded" && echo yes || echo no)"
 check "re-proposals are a set of rows" yes "$(grep -q '^| Id | Project | Source date |' "$discarded" && echo yes || echo no)"
@@ -117,8 +120,8 @@ guard_today=$(date +%Y-%m-%d)
 for allowed in "$toolkit/rules/coding-style.md" "$toolkit/management/projects.md" \
                "$toolkit/management/discarded-rules.md" "$toolkit/quickstart/stack-templates/python/ruff.toml" \
                "$toolkit/management/recommendations/$guard_today-recommendations.md" \
-               "$app/.agent/rules/coding-style.md" "$app/.agent/rules-incoming/coding-style.md" \
-               "rules/user-decisions.md" "../app/.agent/rules/user-decisions.md"; do
+               "$app/.agent/rules-incoming/coding-style.md" \
+               "rules/user-decisions.md" "../app/.agent/rules-incoming/user-decisions.md"; do
   check "write allowed: ${allowed#"$sandbox"/}" allow "$(guard_decision "$(write_call "$allowed")")"
 done
 ln -s "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/rules/link-to-guard.md"
@@ -128,7 +131,8 @@ for denied in "$toolkit/management/recommendations/2000-01-01-recommendations.md
               "$toolkit/quickstart/ai-agent-blueprint/global/install.sh" "$toolkit/docs/design.md" \
               "$toolkit/README.md" "$app/src/main.py" "$app/.agent/to-manager/status.md" "$app/README.md" \
               "$toolkit/rules/../.claude/settings.json" "$toolkit/.agent/rules/coding-style.md" \
-              "$toolkit/rules/link-to-guard.md" "$developer/.agent/rules/x.md" "$HOME/.claude/settings.json"; do
+              "$toolkit/rules/link-to-guard.md" "$developer/.agent/rules/x.md" "$HOME/.claude/settings.json" \
+              "$app/.agent/rules/coding-style.md" "../app/.agent/rules/user-decisions.md"; do
   check "write refused: ${denied#"$sandbox"/}" deny "$(guard_decision "$(write_call "$denied")")"
 done
 rm "$toolkit/rules/link-to-guard.md"
@@ -136,7 +140,9 @@ rm "$toolkit/rules/link-to-guard.md"
 for allowed in "git status" "git log --oneline -5" "git show main:rules/coding-style.md" "git diff main" \
                "git add rules/coding-style.md" 'git commit -m "Apply CS-22" --trailer "Manager-Item: I-2026-12-01-03"' \
                "git branch --list 'manager/*' --no-merged main" "git branch --show-current" "git checkout main" \
-               "git pull --ff-only" "git fetch origin" "git -C ../app status" "ls ../app/.agent/to-manager" \
+               "git pull --ff-only" "git fetch origin" "git -C . status" "ls ../app/.agent/to-manager" \
+               "cd rules && ls" "sort -u notes.txt" "sort -k2 -n notes.txt" "uniq -c notes.txt" \
+               "uniq -f 1 notes.txt" "file notes.txt" "git switch main" \
                "cat ../app/README.md | head -5" "grep -n Status ../app/.agent/to-manager/status.md 2>/dev/null" \
                "find ../app -name '*.toml'" "bash .claude/skills/manager/scripts/start-branch.sh" \
                'bash .claude/skills/manager/scripts/notify.sh "Run done -> 4 items wait." "4 items wait."' \
@@ -151,10 +157,28 @@ for denied in "git push" "git push origin manager/2026-12-02" "git merge manager
               "rm -rf ../app" "mv rules ../x" "sed -i '' s/a/b/ rules/coding-style.md" "bash -c 'rm -rf ../app'" \
               "bash ../app/run.sh" "bash .claude/skills/manager/scripts/../../../../x.sh" 'cat "$(rm -rf ../app)"' \
               'ls `rm x`' "find . -delete" "find . -exec rm {} +" "curl https://example.invalid" "python3 -c 'print(1)'" \
-              "X=1 git status" 'rm $HOME/x' "git status; rm -rf ../app" "ls 'unclosed"; do
+              "X=1 git status" 'rm $HOME/x' "git status; rm -rf ../app" "ls 'unclosed" \
+              'git fetch --upload-pack="touch /tmp/pwned; git-upload-pack" .' "git fetch --upload-pack=x ." \
+              "git -C ../app checkout ." "git -C ../app add -A" "git -C ../app commit -m x" "git -C ../app status" \
+              "sort -o ../app/src/app.py notes.txt" "sort -uo ../app/src/app.py notes.txt" "sort --output=x notes.txt" \
+              "sort --compress-program=sh notes.txt" 'sort "-o" x notes.txt' "uniq notes.txt ../app/src/app.py" \
+              "git diff --output=../app/src/app.py" 'git diff "--output=../app/src/app.py"' "git log --output=x" \
+              "git checkout ." "git checkout rules/coding-style.md" "git checkout main -- rules/coding-style.md" \
+              "git switch no-such-branch" "git commit --amend -m x" "git commit --am -m x" "git fetch origin main:main" \
+              "git fetch --all" "git diff --ext-diff" "git log -o x" "cd ../app && git checkout ." "cd ../app" "cd" "file -C -m x" \
+              "uname -s"; do
   check "bash refused: $denied" deny "$(guard_decision "$(bash_call "$denied")")"
 done
-for allowed in Read Grep Glob ToolSearch WebSearch WebFetch mcp__ccd_session_mgmt__get_usage; do
+# The Bash tool keeps its folder between calls: git is refused when the session is outside dev-toolkit.
+bash_call_in() { jq -nc --arg c "$1" --arg d "$2" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}'; }
+check "git refused in a project's folder" deny "$(guard_decision "$(bash_call_in "git checkout ." "$app")")"
+check "git status refused in a project's folder" deny "$(guard_decision "$(bash_call_in "git status" "$app")")"
+check "git allowed in a dev-toolkit subfolder" allow "$(guard_decision "$(bash_call_in "git status" "$toolkit/rules")")"
+check "reading allowed in a project's folder" allow "$(guard_decision "$(bash_call_in "cat README.md" "$app")")"
+check "cd back to dev-toolkit allowed" allow "$(guard_decision "$(bash_call_in "cd $toolkit" "$app")")"
+
+for allowed in Read Grep Glob ToolSearch WebSearch WebFetch mcp__ccd_session_mgmt__get_usage \
+               TaskCreate TaskUpdate TaskList TaskGet AskUserQuestion; do
   check "tool allowed: $allowed" allow "$(guard_decision "$(tool_call "$allowed")")"
 done
 for denied in CronCreate ScheduleWakeup mcp__mail__send_message; do
@@ -162,6 +186,12 @@ for denied in CronCreate ScheduleWakeup mcp__mail__send_message; do
 done
 check "agent allowed: manager-opus" allow "$(guard_decision "$(agent_call manager-opus)")"
 check "agent refused: general-purpose" deny "$(guard_decision "$(agent_call general-purpose)")"
+check "skill checks the guard first (uname -s)" yes "$(grep -q '^0\. Check that the guard is active: run `uname -s`' "$skill" && echo yes || echo no)"
+check "N11: the weekly run skips the branch step" yes "$(grep -q '^4\. Daily run only' "$skill" && echo yes || echo no)"
+check "N10: collect uses history.sh collected" yes "$(skill_section 2.4 | grep -q 'history.sh collected' && echo yes || echo no)"
+check "N10: rejections come from history.sh" yes "$(skill_section 2.4 | grep -q 'history.sh rejected' && echo yes || echo no)"
+check "N15: proposals are compared with every old wording" yes "$(skill_section 2.4 | grep -q 'history.sh old-wordings' && echo yes || echo no)"
+check "N10: the daily file lists what it collected" yes "$(grep -q '^## Collected' "$skill" && echo yes || echo no)"
 check "skill wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$skill" && echo yes || echo no)"
 check "manager-opus wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$repo/.claude/agents/manager-opus.md" && echo yes || echo no)"
 
@@ -331,8 +361,79 @@ git -C "$toolkit" commit -q --allow-empty -m "Act on Q-2026-12-01-01" --trailer 
 check "question acted on with a commit: answered" yes \
   "$(grep -qxF "answered${tab}Q-2026-12-01-01${tab}Which port? (from app)${tab}8080" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
 git -C "$toolkit" checkout -q main
+# N9: a squash merge folds two commits; only the last Manager-Item line is a trailer.
+git -C "$toolkit" commit -q --allow-empty -F - <<'MSG'
+Manager run 2026-12-01 (#5)
+
+* Apply I-2026-12-01-01: add a rule
+
+Manager-Item: I-2026-12-01-01
+
+* Apply I-2026-11-29-07: something else
+
+Manager-Item: I-2026-11-29-07
+MSG
+check "N9: git sees only the last id as a trailer" "I-2026-11-29-07" "$(git -C "$toolkit" log -1 --format='%(trailers:key=Manager-Item,valueonly)' | tr -d '\n')"
+check "N9: squash merge: the folded id is applied" yes \
+  "$(grep -qxF "applied${tab}I-2026-12-01-01${tab}Add a rule (from app, review-t01-20261201.md)" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
+git -C "$toolkit" commit -q --allow-empty -m "Talk about I-2026-12-01-04"
+check "N9: a message that only names an id is not applied" no \
+  "$(grep -q "applied${tab}I-2026-12-01-04" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
+
+echo "== history.sh (N10, N15)"
+cat >> "$recommendations/2026-11-30-recommendations.md" <<'EOF'
+- [ ] ~~I-2026-11-30-03 · Rejected two days ago~~
+- [x] Q-2026-11-30-01 · Old question, answered
+  Answer: use port 9000
+- [ ] ~~Q-2026-11-30-02 · Old question, dismissed~~
+
+## Collected
+- app/.agent/to-manager/daily-reviews/review-t01-20261130.md
+EOF
+cat >> "$recommendations/2026-12-01-recommendations.md" <<'EOF'
+
+## Collected
+- app/.agent/to-manager/daily-reviews/review-t01-20261201.md
+- app/.agent/to-manager/retro.md#module-1
+EOF
+cat >> "$recommendations/2026-12-02-recommendations.md" <<'EOF'
+- [ ] ~~I-2026-12-02-09 · Struck today, this run's own file~~
+
+## Collected
+- app/.agent/to-manager/daily-reviews/today.md
+EOF
+history_rejected=$(bash "$scripts/history.sh" rejected)
+check "N10: rejected from an older file" yes "$(grep -qxF "rejected${tab}I-2026-11-30-03${tab}Rejected two days ago" <<<"$history_rejected" && echo yes || echo no)"
+check "N10: rejected from the latest file" yes "$(grep -qxF "rejected${tab}I-2026-12-01-05${tab}Struck through" <<<"$history_rejected" && echo yes || echo no)"
+check "N10: today's file not counted" no "$(grep -q I-2026-12-02-09 <<<"$history_rejected" && echo yes || echo no)"
+check "N10: open items not listed" no "$(grep -q I-2026-12-01-04 <<<"$history_rejected" && echo yes || echo no)"
+history_questions=$(bash "$scripts/history.sh" questions)
+check "N10: an old answer is remembered" yes "$(grep -qxF "answered${tab}Q-2026-11-30-01${tab}Old question, answered${tab}use port 9000" <<<"$history_questions" && echo yes || echo no)"
+check "N10: an old dismissal is remembered" yes "$(grep -qxF "dismissed${tab}Q-2026-11-30-02${tab}Old question, dismissed" <<<"$history_questions" && echo yes || echo no)"
+check "N10: open questions not listed" no "$(grep -q Q-2026-12-01-03 <<<"$history_questions" && echo yes || echo no)"
+history_collected=$(bash "$scripts/history.sh" collected)
+check "N10: collected files from every earlier file" 3 "$(grep -c '^collected' <<<"$history_collected")"
+check "N10: today's collected files not counted" no "$(grep -q today.md <<<"$history_collected" && echo yes || echo no)"
+check "N10: an unknown question is refused" 2 "$(bash "$scripts/history.sh" nonsense >/dev/null 2>&1; echo $?)"
+discarded_backup=$(cat "$toolkit/management/discarded-rules.md" 2>/dev/null)
+cp "$repo/management/discarded-rules.md" "$toolkit/management/discarded-rules.md"
+python3 - "$toolkit/management/discarded-rules.md" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace("| --- | --- | --- | --- | --- |\n",
+              "| --- | --- | --- | --- | --- |\n"
+              "| CS-05 | 2026-11-20 10:00 | coding-style.md | Use tabs. | Use 4 spaces. |\n"
+              "| CS-09 | 2026-11-21 10:00 | coding-style.md | No type hints. | deleted |\n", 1)
+open(p, "w").write(s)
+PY
+history_old=$(bash "$scripts/history.sh" old-wordings)
+check "N15: old wording of a changed rule (id still in the master)" yes "$(grep -qxF "old${tab}CS-05${tab}Use tabs." <<<"$history_old" && echo yes || echo no)"
+check "N15: old wording of a removed rule" yes "$(grep -qxF "old${tab}CS-09${tab}No type hints." <<<"$history_old" && echo yes || echo no)"
+check "N15: a changed rule's re-proposal is recorded" added "$(bash "$scripts/add-reproposal.sh" CS-05 app 2026-12-01 | head -1)"
+printf '%s\n' "$discarded_backup" > "$toolkit/management/discarded-rules.md"
 git -C "$toolkit" branch -q -D manager/2026-12-02
-rm -f "$recommendations"/*.md
+rm -f "${recommendations:?}"/*.md
 check "no earlier files: nothing to do" "" "$(bash "$scripts/carry-over.sh")"
 
 echo "== add-reproposal.sh"
@@ -395,23 +496,117 @@ check "requirements: exact" yes "$(pin "requirements.txt${tab}ruff${tab}0.17.6${
 check "requirements: range" yes "$(pin "requirements.txt${tab}requests${tab}>=2.31${tab}not exact")"
 check "requirements: no version" yes "$(pin "requirements.txt${tab}flask${tab}-${tab}not exact")"
 check "requirements: extras and markers" yes "$(pin "requirements.txt${tab}uvicorn${tab}0.34.0${tab}exact")"
-check "requirements: includes and comments skipped" 4 "$(grep -c "${tab}requirements.txt${tab}" <<<"$pins")"
+check "requirements: includes and comments skipped" 4 "$(grep "${tab}requirements.txt${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "pyproject: exact" yes "$(pin "pyproject.toml${tab}httpx${tab}0.28.1${tab}exact")"
 check "pyproject: range" yes "$(pin "pyproject.toml${tab}pydantic${tab}>=2${tab}not exact")"
 check "pyproject: optional dependencies" yes "$(pin "pyproject.toml${tab}pytest${tab}8.3.4${tab}exact")"
-check "pyproject: other lists skipped" 3 "$(grep -c "${tab}pyproject.toml${tab}" <<<"$pins")"
+check "pyproject: other lists skipped" 3 "$(grep "${tab}pyproject.toml${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "Dockerfile: exact tag, with platform and stage" yes "$(pin "Dockerfile${tab}python${tab}3.15.2-slim${tab}exact")"
 check "Dockerfile: moving tag" yes "$(pin "Dockerfile${tab}python${tab}3.15-slim${tab}not exact")"
 check "Dockerfile: no tag" yes "$(pin "Dockerfile${tab}postgres${tab}-${tab}not exact")"
 check "Dockerfile: major only" yes "$(pin "Dockerfile${tab}node${tab}22-alpine${tab}not exact")"
 check "Dockerfile: digest is exact" yes "$(pin "Dockerfile${tab}ghcr.io/x/y${tab}sha256:abc123${tab}exact")"
-check "Dockerfile: stages and scratch skipped" 5 "$(grep -c "${tab}Dockerfile${tab}" <<<"$pins")"
+check "Dockerfile: stages and scratch skipped" 5 "$(grep "${tab}Dockerfile${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "compose: quoted, two numbers counts as not exact" yes "$(pin "compose.yaml${tab}postgres${tab}17.2${tab}not exact")"
 check "compose: latest" yes "$(pin "compose.yaml${tab}redis${tab}latest${tab}not exact")"
 check "compose: registry port is not a tag" yes "$(pin "compose.yaml${tab}registry.example:5000/app${tab}1.2.3${tab}exact")"
 check "package.json: caret range" yes "$(pin "package.json${tab}react${tab}^18.3.1${tab}not exact")"
 check "package.json: exact" yes "$(pin "package.json${tab}lodash${tab}4.17.21${tab}exact")"
 check "package.json: dev dependencies" yes "$(pin "package.json${tab}vite${tab}~6.0.0${tab}not exact")"
+
+check "N13: every pin file read gets a line" yes "$(pin "requirements.txt${tab}-${tab}-${tab}read")"
+
+echo "== pin-check.sh: more layouts (N13)"
+more="$developer/more"
+mkdir -p "$more/frontend" "$more/backend" "$more/svc" "$more/node_modules/x"
+printf 'ruff==0.17.6 \\\n    --hash=sha256:aaa \\\n    --hash=sha256:bbb\nhttpx==0.28.1 --hash=sha256:ccc\n' > "$more/requirements.txt"
+cat > "$more/pyproject.toml" <<'EOF'
+[tool.poetry.dependencies]
+python = "^3.12"
+flask = "*"
+requests = "2.32.3"
+pydantic = { version = "2.9.2", extras = ["email"] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+EOF
+cat > "$more/Dockerfile" <<'EOF'
+FROM python:3.15.2-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl=8.5.0-2 \
+    git \
+ && pip install --no-cache-dir flask uvicorn==0.34.0
+RUN apk add --no-cache tini=0.19.0-r3
+EOF
+printf '{"dependencies": {"react": "18.3.1"}}\n' > "$more/frontend/package.json"
+printf '{"dependencies": {"left-pad": "*"}}\n' > "$more/node_modules/x/package.json"
+cat > "$more/backend/pom.xml" <<'EOF'
+<project>
+  <properties>
+    <spring.version>3.4.1</spring.version>
+  </properties>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>${spring.version}</version>
+  </parent>
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>lib</artifactId>
+      <version>1.0-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>ranged</artifactId>
+      <version>[1.0,2.0)</version>
+    </dependency>
+  </dependencies>
+</project>
+EOF
+cat > "$more/svc/build.gradle.kts" <<'EOF'
+plugins {
+    id("org.springframework.boot") version "3.4.1"
+}
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("com.google.guava:guava:33.3.1-jre")
+    testImplementation("junit:junit:4.+")
+}
+EOF
+printf 'module x\n' > "$more/svc/go.mod"
+pins=$(bash "$scripts/pin-check.sh" more 2>&1)
+mpin() { grep -qxF -- "more${tab}$1" <<<"$pins" && echo yes || echo no; }
+check "N13: hash-pinned line is exact" yes "$(mpin "requirements.txt${tab}ruff${tab}0.17.6${tab}exact")"
+check "N13: hash on the same line is exact" yes "$(mpin "requirements.txt${tab}httpx${tab}0.28.1${tab}exact")"
+check "N13: no hash line counted as an item" 2 "$(grep "${tab}requirements.txt${tab}" <<<"$pins" | grep -vc "${tab}read$")"
+check "N13: poetry star is not exact" yes "$(mpin "pyproject.toml${tab}flask${tab}*${tab}not exact")"
+check "N13: poetry caret is not exact" yes "$(mpin "pyproject.toml${tab}python${tab}^3.12${tab}not exact")"
+check "N13: poetry exact" yes "$(mpin "pyproject.toml${tab}requests${tab}2.32.3${tab}exact")"
+check "N13: poetry table form" yes "$(mpin "pyproject.toml${tab}pydantic${tab}2.9.2${tab}exact")"
+check "N13: poetry group" yes "$(mpin "pyproject.toml${tab}pytest${tab}^8.3${tab}not exact")"
+check "N13: Dockerfile apt-get with version" yes "$(mpin "Dockerfile${tab}curl${tab}8.5.0-2${tab}exact")"
+check "N13: Dockerfile apt-get without version" yes "$(mpin "Dockerfile${tab}git${tab}-${tab}not exact")"
+check "N13: Dockerfile pip without version" yes "$(mpin "Dockerfile${tab}flask${tab}-${tab}not exact")"
+check "N13: Dockerfile pip exact" yes "$(mpin "Dockerfile${tab}uvicorn${tab}0.34.0${tab}exact")"
+check "N13: Dockerfile apk with version" yes "$(mpin "Dockerfile${tab}tini${tab}0.19.0-r3${tab}exact")"
+check "N13: Dockerfile apt-get update is not a package" no "$(grep -q "${tab}update${tab}" <<<"$pins" && echo yes || echo no)"
+check "N13: package.json one folder down" yes "$(mpin "frontend/package.json${tab}react${tab}18.3.1${tab}exact")"
+check "N13: node_modules is skipped" no "$(grep -q left-pad <<<"$pins" && echo yes || echo no)"
+check "N13: pom parent through a property" yes "$(mpin "backend/pom.xml${tab}org.springframework.boot:spring-boot-starter-parent${tab}3.4.1${tab}exact")"
+check "N13: pom dependency from the parent is managed" yes "$(mpin "backend/pom.xml${tab}org.springframework.boot:spring-boot-starter-web${tab}-${tab}managed")"
+check "N13: pom snapshot is not exact" yes "$(mpin "backend/pom.xml${tab}com.example:lib${tab}1.0-SNAPSHOT${tab}not exact")"
+check "N13: pom range is not exact" yes "$(mpin "backend/pom.xml${tab}com.example:ranged${tab}[1.0,2.0)${tab}not exact")"
+check "N13: gradle exact" yes "$(mpin "svc/build.gradle.kts${tab}com.google.guava:guava${tab}33.3.1-jre${tab}exact")"
+check "N13: gradle dynamic version" yes "$(mpin "svc/build.gradle.kts${tab}junit:junit${tab}4.+${tab}not exact")"
+check "N13: gradle managed" yes "$(mpin "svc/build.gradle.kts${tab}org.springframework.boot:spring-boot-starter-web${tab}-${tab}managed")"
+check "N13: gradle plugin" yes "$(mpin "svc/build.gradle.kts${tab}org.springframework.boot${tab}3.4.1${tab}exact")"
+check "N13: an unread pin file is listed" yes "$(mpin "svc/go.mod${tab}-${tab}-${tab}not read")"
+check "N13: no errors" "" "$(bash "$scripts/pin-check.sh" more 2>&1 >/dev/null)"
 
 echo "== release-lookup.sh"
 fixtures="$sandbox/fixtures"
@@ -430,6 +625,18 @@ check "github: prerelease is not stable" "not found" "$(lookup github x/beta | c
 check "unknown package: not found" "not found" "$(lookup pypi nothing-here | cut -d: -f1)"
 check "not found exits 1" 1 "$(lookup pypi nothing-here >/dev/null; echo $?)"
 check "unknown registry: not found" "not found" "$(lookup dockerhub python | cut -d: -f1)"
+
+echo "== release-lookup.sh: base images and runtimes (Z5)"
+real_fixtures="$(cd "$(dirname "$0")" && pwd)/fixtures/release-lookup"
+real_lookup() { RELEASE_LOOKUP_FIXTURES="$real_fixtures" bash "$scripts/release-lookup.sh" "$@"; }
+check "endoflife: newest cycle" "3.15.2${tab}2026-10-25" "$(real_lookup endoflife python)"
+check "endoflife: latest patch of a cycle" "3.14.10${tab}2026-10-25" "$(real_lookup endoflife python 3.14)"
+check "endoflife: unknown cycle" "not found" "$(real_lookup endoflife python 0.9 | cut -d: -f1)"
+check "docker: newest version tag, pre-release skipped" "3.15.2${tab}2026-12-02" "$(real_lookup docker python)"
+check "docker: with a variant" "3.15.2${tab}2026-11-27" "$(real_lookup docker python slim)"
+check "docker: unknown variant" "not found" "$(real_lookup docker python nothing | cut -d: -f1)"
+check "docker: odd variant refused" "not found" "$(real_lookup docker python '../x' | cut -d: -f1)"
+check "docker: no errors" "" "$(real_lookup docker python slim 2>&1 >/dev/null)"
 check "odd package name: not found" "not found" "$(lookup pypi '../../etc' | cut -d: -f1)"
 
 echo

@@ -1,8 +1,10 @@
 #!/bin/bash
-# Adds the agent kit's project files to a project folder.
+# Creates a project from the agent kit, or adds the kit to an existing project folder.
 #
-#   bash project-template/setup-project.sh <project folder>
+#   bash project-template/setup-project.sh <name>      -> ~/Developer/<name>
+#   bash project-template/setup-project.sh <folder>    (any path with a /)
 #
+# Copies the kit's project files and dev-toolkit's rules (.agent/rules/, from main).
 # Never overwrites: files that already exist are skipped and listed, so you can merge by hand.
 # In a repository with no commits yet, commits the kit files on main. Then turns on the git
 # pre-commit hook (secret scan + scripts/check.sh).
@@ -11,7 +13,16 @@
 set -euo pipefail
 
 template_folder="$(cd "$(dirname "$0")" && pwd)"
-project_folder="${1:?Usage: bash setup-project.sh <project folder>}"
+project_folder="${1:?Usage: bash setup-project.sh <name> (makes ~/Developer/<name>) or <folder>}"
+case "$project_folder" in
+  */*|.|..) ;;
+  *)
+    if ! grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' <<<"$project_folder"; then
+      echo "A project name holds only letters, digits, '.', '_' and '-': $project_folder" >&2
+      exit 1
+    fi
+    project_folder="$HOME/Developer/$project_folder" ;;
+esac
 mkdir -p "$project_folder"
 project_folder="$(cd "$project_folder" && pwd)"
 
@@ -54,6 +65,31 @@ done < "$template_folder/gitignore.template"
 mkdir -p "$project_folder/.agent/state" "$project_folder/.agent/reviewer-reports" \
   "$project_folder/.agent/plans" "$project_folder/.agent/rules" \
   "$project_folder/.agent/to-manager/daily-reviews"
+# dev-toolkit's rules, as the manager distributes them: a plain copy from main (UD-06), so
+# a rule that is not merged yet does not reach projects. Without a main branch (a CI
+# checkout), the working tree's copy is used, and the script says so.
+toolkit_folder="$(cd "$template_folder/../../.." && pwd)"
+rules_source="main"
+if git -C "$toolkit_folder" rev-parse --verify --quiet main >/dev/null 2>&1; then
+  rule_files=$(git -C "$toolkit_folder" ls-tree --name-only main rules/ | grep '\.md$' || true)
+  for rule_file in $rule_files; do
+    git -C "$toolkit_folder" show "main:$rule_file" > "$project_folder/.agent/rules/$(basename "$rule_file")"
+  done
+else
+  rules_source="working tree (no main branch)"
+  rule_files=$(cd "$toolkit_folder" && ls rules/*.md 2>/dev/null || true)
+  for rule_file in $rule_files; do
+    cp "$toolkit_folder/$rule_file" "$project_folder/.agent/rules/"
+  done
+fi
+rules_copied=$(wc -w <<<"$rule_files" | tr -d ' ')
+rules_warning=""
+if [ "$rules_source" = main ] \
+   && git -C "$toolkit_folder" rev-parse --verify --quiet origin/main >/dev/null 2>&1 \
+   && [ "$(git -C "$toolkit_folder" rev-parse main)" != "$(git -C "$toolkit_folder" rev-parse origin/main)" ]; then
+  rules_warning="dev-toolkit's main differs from origin/main (as last fetched). Update main with 'git pull --ff-only' on main, then run this script again to get the newest rules."
+fi
+
 chmod +x "$project_folder/.githooks/pre-commit" "$project_folder"/scripts/*.sh "$project_folder/.claude/hooks/"*.sh
 
 cd "$project_folder"
@@ -89,7 +125,10 @@ git config core.hooksPath .githooks
 # user pushes with that URL by name: git push "$(git remote get-url origin)" <branch>.
 git config remote.origin.pushurl no_push
 
+echo "Project: $project_folder"
 echo "Copied ${#copied[@]} files. Added $added_ignore_lines lines to .gitignore."
+echo "Copied $rules_copied rule files to .agent/rules/ from dev-toolkit's $rules_source."
+[ -z "$rules_warning" ] || echo "Warning: $rules_warning"
 if [ "$first_commit" != none ]; then
   echo "First commit on main: $first_commit (the kit files)."
 fi

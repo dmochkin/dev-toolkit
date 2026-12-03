@@ -25,7 +25,7 @@ left_out=(
 # stays left out below.
 checks_and_kit_files=(
   scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh
-  .github/workflows .githooks .claude CLAUDE.md
+  scripts/review-diff.sh .github/workflows .githooks .claude CLAUDE.md .mcp.json
 )
 changed_checks=$(git diff --name-only "$base_commit" HEAD -- "${checks_and_kit_files[@]}")
 if [ -n "$changed_checks" ]; then

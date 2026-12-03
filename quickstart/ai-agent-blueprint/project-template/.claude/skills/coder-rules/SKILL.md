@@ -20,9 +20,12 @@ missing as questions.
    rules in `.agent/rules/`.
 2. Anything unclear or missing: do NOT assume. Write a question (see below) and continue only
    with the parts that do not depend on it. If nothing can continue, stop and report.
+   The one exception is a small choice (see "Small choices" below), which you make and log.
 3. Write the code AND its tests. Tests are part of the task, not an extra. Name each test
-   that checks a requirement after its id from `docs/prd.md` (`test_r01_root_answers_hello`,
-   or `R-01` in the test's display name), and check that
+   that checks a requirement after its id from `docs/prd.md`, with two digits: in the test's
+   name (`test_r01_root_answers_hello`, `TestR01Root`) or its display name
+   (`it("R-01 root answers hello")`). A variable or a comment with the id does not count.
+   Check that
    `bash scripts/requirement-tests.sh <the task's requirement ids>` lists them.
 4. Write code that reads clearly without comments: clear names, small functions, no tricks.
    Longer but clearer code is better than short clever code. Add comments that explain WHY
@@ -30,7 +33,8 @@ missing as questions.
 5. Update `docs/runbook.md` for every new step or command: what it does and why, in plain
    language, flags explained in the appendix. Update `README.md` if setup or usage changed.
 6. Run `bash scripts/check.sh` until it passes.
-7. Commit on the task branch with a clear message. Small commits are fine. NEVER push.
+7. Commit on the task branch with a clear message. Name each small choice in the message
+   of the commit that holds it (`Small choice C-003: ...`). Small commits are fine. NEVER push.
    Never use `--no-verify`; if the pre-commit hook refuses, fix the cause.
 
 ## Fixing review findings
@@ -47,6 +51,24 @@ Add to `.agent/questions.md` under "## Open", at the start of the line:
       Blocks: <what cannot continue; what can>
       Answer:
 
+## Small choices (UD-12)
+You may pick yourself only when ALL of these hold; otherwise it is a question.
+- Nothing settles it: not `docs/prd.md`, `docs/design.md`, `.agent/rules/` or an answer in
+  `.agent/questions.md`.
+- It is easy to undo and stays inside the task's code: no public interface or API, data
+  format, database schema, stored data, dependency, or setting the user sets.
+- It has no effect on security, secrets, cost or usage, licences, or anything the user sees
+  that the spec describes.
+
+Examples: a private helper's name, the order of independent steps, a log message's wording,
+test data values. When in doubt, ask. Log each one in `.agent/questions.md` under
+"## Small choices made", at the start of the line:
+
+    - [~] C-<next number> · coder · <date> · task <T-xx>
+      Choice: <what you picked>
+      Other options: <what else would have worked>
+      Why it is small: <which code it touches, and how to undo it>
+
 ## When to ask for Opus (coder on Sonnet only)
 If the problem needs deep debugging (cause unclear after a real attempt), is ambiguous, or is
 high-stakes (security, data loss, money), stop and report `ESCALATE: <reason>`. The
@@ -60,4 +82,5 @@ orchestrator reruns the task on Opus and logs the switch.
     Commits: <short hashes>
     Checks: passed | failed (<why>)
     Questions added: <Q numbers, or none>
+    Small choices: <C numbers, or none>
     Issues: <anything the user should know, or none>
