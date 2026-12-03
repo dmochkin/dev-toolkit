@@ -177,7 +177,11 @@ its effect instead (see [Distribute](#2-distribute)):
 
 ### recommendations/
 
-The manager's output, one file per run (see [Recommendations](#1-recommendations)).
+The manager's output, one file per run, named by what the run does:
+`YYYY-MM-DD-recommendations.md` (daily, see [Recommendations](#1-recommendations)),
+`YYYY-MM-DD-subscription-check.md` (weekly, see [Subscription check](#6-subscription-check))
+and `YYYY-MM-DD-release-check.md` (monthly, see [Release check](#5-release-check)). Only
+the recommendations file has items to tick.
 Git-ignored: losing a few recommendation files to a machine failure does little harm.
 
 ## quickstart/
@@ -287,21 +291,24 @@ then, no project has `.agent/to-manager/`.
 
 - Sonnet for scheduled runs.
 - Opus when there are issues, when the same call or step repeats more than 3 times, or for
-  unusual work. The manager logs every switch to Opus with the reason in the recommendations
-  file.
+  unusual work. The manager logs every switch to Opus with the reason in that run's file.
 - Never a model that needs usage credits (see [Subscription check](#6-subscription-check)).
 
 ### 1. Recommendations
 
-- One file per run: `management/recommendations/YYYY-MM-DD.md`, one checkbox per item.
+- One file per daily run: `management/recommendations/YYYY-MM-DD-recommendations.md`, one
+  checkbox per item. Items are grouped under a heading for their kind: rule changes, stack
+  templates, kit, pins and projects. The weekly and monthly runs write their own files, so
+  no run rebuilds another's file on the same day.
 - Built from each project's [daily review point](#daily-review-point) and from the
   improvement items in each project's retrospectives (`.agent/to-manager/retro.md`), plus
   the items the [pin check](#3-pin-check) and the [project list](#4-project-list) raise.
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
-- The next run applies every ticked item and marks it "applied" in that file.
-- Unticked items carry over into the next file, so nothing is lost.
+- The next daily run applies every ticked item and marks it "applied" in that file.
+- Unticked items carry over into the next daily file, once: the file they came from marks
+  them "carried over". So nothing is lost and nothing is offered twice.
 - A struck-through item is rejected: it is dropped and never offered again.
 
 ### 2. Distribute
@@ -361,7 +368,8 @@ Runs monthly, on the 1st. Uses web search, unless Anthropic's docs or the user s
 outside the subscription. Searches the internet for new versions and writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
-YYYY-MM-DD`. It never removes rows and never edits any other column or text. If a month's
+YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the
+new releases, and any it could not find, in `YYYY-MM-DD-release-check.md`. If a month's
 check was missed, the next recommendations file flags it, so the user can run it by hand.
 
 ### 6. Subscription check
@@ -373,7 +381,8 @@ It also watches for any new limit on what a plan includes beyond models, for exa
 Code becoming available only on Max.
 
 - If anything has moved outside the subscription, the manager flags it at once: a
-  notification, and the first item of the recommendations file.
+  notification, and a "Stop" section at the top of `YYYY-MM-DD-subscription-check.md`,
+  which also lists each point checked, with a quote and URL.
 - All agent work is then blocked and stays stopped until the user has resolved it. The
   manager writes `management/STOP.md` with the reason; the kit's hooks refuse every tool
   call while it exists; only the user deletes it.
