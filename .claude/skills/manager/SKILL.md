@@ -46,8 +46,11 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
    stop and tell the user: they are the user's work, and a run never mixes with them.
 5. Switch to today's branch `manager/YYYY-MM-DD`: check it out if it exists, otherwise create
    it from `main`.
-6. Start today's recommendations file, `management/recommendations/YYYY-MM-DD.md` (format in
-   section 7). If it exists, this is a rerun: rebuild it from the start.
+6. Start this run's recommendations file, `management/recommendations/YYYY-MM-DD-<run>.md`,
+   where `<run>` is `daily`, `weekly` or `monthly`, for example `2026-12-07-weekly.md`
+   (format in section 7). Runs of different kinds on the same day each have their own file.
+   If this run's file exists, this is a rerun: rebuild it from the start. Never change
+   another run's file here.
 
 A run is all or nothing. If it stops before the end, the next run starts again at step 1 and
 checks everything against the current state.
@@ -58,12 +61,14 @@ Do these in order.
 
 ### 2.1 Apply what the user approved
 
-Read every earlier file in `management/recommendations/`. For each item:
+Read every other file in `management/recommendations/`, of every run kind. For each item:
 
 - **Ticked (`[x]`) and not marked "applied":** apply it (below), then add "applied
-  YYYY-MM-DD" to the item in that earlier file.
+  YYYY-MM-DD" to the item in that file.
 - **Struck through (`~~...~~`):** rejected. Leave it, and never offer it again.
-- **Unticked:** carry it into today's file, with "carried over from YYYY-MM-DD".
+- **Unticked:** carry it into today's file, with "carried over from <file name without
+  .md>", for example "carried over from 2026-12-07-weekly". Then mark it "carried over" in
+  the file it came from, so it is carried only once.
 
 How to apply a ticked item:
 
@@ -222,7 +227,7 @@ Usage at start: 5-hour 12%, weekly 30%.
 
 ## Items
 - [ ] <what to change, in which file> (from <project>, <source file>)
-- [ ] <...> (carried over from YYYY-MM-DD)
+- [ ] <...> (carried over from YYYY-MM-DD-<run>)
 
 ## Re-proposed discarded rules
 - "<old wording>" from <project>: re-proposed 3 times in all.
@@ -231,7 +236,7 @@ Usage at start: 5-hour 12%, weekly 30%.
 - <project>: status building.
 
 ## Applied this run
-- <item> (from YYYY-MM-DD), commit <hash>
+- <item> (from YYYY-MM-DD-<run>), commit <hash>
 
 ## Model switches
 - <time> <step>: Opus, because <reason>.

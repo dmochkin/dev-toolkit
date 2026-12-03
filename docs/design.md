@@ -293,15 +293,20 @@ then, no project has `.agent/to-manager/`.
 
 ### 1. Recommendations
 
-- One file per run: `management/recommendations/YYYY-MM-DD.md`, one checkbox per item.
+- One file per run: `management/recommendations/YYYY-MM-DD-<run>.md`, where `<run>` is
+  `daily`, `weekly` or `monthly`, with one checkbox per item. The daily run happens every
+  day, so the weekly and monthly runs share its date; the run kind in the name keeps each
+  run from rebuilding another's file.
 - Built from each project's [daily review point](#daily-review-point) and from the
   improvement items in each project's retrospectives (`.agent/to-manager/retro.md`), plus
   the items the [pin check](#3-pin-check) and the [project list](#4-project-list) raise.
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
-- The next run applies every ticked item and marks it "applied" in that file.
-- Unticked items carry over into the next file, so nothing is lost.
+- The next daily run applies every ticked item, from files of every run kind, and marks it
+  "applied" in that file.
+- Unticked items carry over into the next daily file, once: the file they came from marks
+  them "carried over". So nothing is lost and nothing is offered twice.
 - A struck-through item is rejected: it is dropped and never offered again.
 
 ### 2. Distribute
