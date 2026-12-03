@@ -1,6 +1,6 @@
 ---
 name: manager
-description: Keeps dev-toolkit and the managed projects in ~/Developer in sync - recommendations, rule distribution, stack and project lists, the monthly release check and the weekly subscription check. Use only when the user starts it, or from a scheduled task the user set up, with "daily", "weekly" or "monthly".
+description: Keeps dev-toolkit and the managed projects in ~/Developer in sync - recommendations, rule distribution, stack and project lists, and the weekly subscription and release checks. Use only when the user starts it, or from a scheduled task the user set up, with "daily" or "weekly".
 ---
 
 # Manager
@@ -14,7 +14,7 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
 - **Budget: zero spend.** Decision 1 in `rules/user-decisions.md` overrides everything. If a
   step would cost money beyond the subscription, stop and flag it.
 - **Reach.** Read and write only inside `~/Developer`.
-  - In a project, read only `README.md`, the pin files (section 4) and
+  - In a project, read only `README.md`, the pin files (section 2.3) and
     `.agent/to-manager/`. Write only `.agent/rules/`. Never touch project code or git.
   - In dev-toolkit, write only `rules/`, `management/` and `quickstart/stack-templates/`.
     Never change `quickstart/ai-agent-blueprint/` (the kit): kit changes are items for the
@@ -40,17 +40,17 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
 2. Call `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch first). If the 5-hour
    window is above 70%, do not start: say so and stop. A run that starts must be able to
    finish.
-3. Work out which run this is, from the prompt: `daily`, `weekly` or `monthly`. With no word,
+3. Work out which run this is, from the prompt: `daily` or `weekly`. With no word,
    it is `daily`.
 4. Check the dev-toolkit working tree with `git status`. If there are uncommitted changes,
    stop and tell the user: they are the user's work, and a run never mixes with them.
 5. Switch to today's branch `manager/YYYY-MM-DD`: check it out if it exists, otherwise create
    it from `main`.
 6. Start this run's file in `management/recommendations/`, named by what the run does
-   (formats in section 7):
+   (formats in section 6):
    - daily: `YYYY-MM-DD-recommendations.md`, the only file with items to tick;
-   - weekly: `YYYY-MM-DD-subscription-check.md`;
-   - monthly: `YYYY-MM-DD-release-check.md`.
+   - weekly: two files, `YYYY-MM-DD-subscription-check.md` and
+     `YYYY-MM-DD-release-check.md`, one per check.
    If this run's file exists, this is a rerun: rebuild it from the start. Never change
    another run's file here.
 
@@ -114,11 +114,11 @@ For every managed project, read its pin files:
 Update `management/stack.md`, "Versions" table:
 
 - One row per item and exact version in use. Two versions of one item are two rows.
-- Set "Version in use" and "Used by". Leave "Released" empty on a new row: the monthly
+- Set "Version in use" and "Used by". Leave "Released" empty on a new row: the weekly
   release check fills it, so the daily run needs no web search.
 - A row no project uses any more: write "no projects" in "Used by" and keep the row. The
   user decides in a stack migration whether to remove it.
-- Do not touch "Latest release" or its date (section 4 owns them).
+- Do not touch "Latest release" or its date (the release check, 3.2, owns them).
 
 A version that is not pinned exactly is a range or a moving tag, so what runs can change
 without anyone deciding (decision 2). Examples: `python:3.15-slim`, `ruff>=0.17`,
@@ -159,7 +159,12 @@ For every managed project:
    The copy follows the master's order and numbering, with local additions at the end of
    their section.
 
-## 3. Weekly run: subscription check
+## 3. Weekly run
+
+Two checks, in this order. The subscription check comes first, because it decides whether
+the release check may use web search.
+
+### 3.1 Subscription check
 
 Read Anthropic's current docs and support pages on what Claude Code's plans include. Start
 with the pages listed under "What the docs said" in `docs/design.md`, section "6.
@@ -179,12 +184,11 @@ If anything has moved outside the subscription:
 
 1. Write `management/STOP.md`: what changed, the quote, the URL and the date.
 2. Put it first in the subscription-check file, under "Stop".
-3. Send the notification at once (section 6), then stop the run.
+3. Send the notification at once (section 5), then stop the run. Skip the release check.
 
-## 4. Monthly run: release check
+### 3.2 Release check
 
-Run on the 1st of the month. Use web search, unless Anthropic's docs or the user say it is
-outside the subscription.
+Use web search, unless Anthropic's docs or the user say it is outside the subscription.
 
 For each item in `management/stack.md`, find the latest stable release and its official
 release date, from the project's own release page. Write only the "Latest release" column and
@@ -195,19 +199,19 @@ line `Last release check: YYYY-MM-DD` under the "Versions" heading.
 Write the result in this run's release-check file: each item whose latest release changed,
 and each item whose release you could not find.
 
-On a daily run, if `Last release check` is from before the 1st of the current month, flag it
-first under "For the user", so the user can run `manager monthly` by hand.
+On a daily run, if `Last release check` is more than 8 days old, flag it first under "For
+the user", so the user can run `/manager weekly` by hand.
 
-## 5. End of every run
+## 4. End of every run
 
 1. Make sure everything in dev-toolkit that needs a commit is committed on today's branch.
    `management/projects.md`, `management/stack.md` and `management/recommendations/` are
    git-ignored; they are never committed.
-2. Send the notification (section 6).
+2. Send the notification (section 5).
 3. Tell the user in the session: what was applied, how many items wait, what was skipped,
    and every question.
 
-## 6. Notification
+## 5. Notification
 
 Send one notification at the end of a run, or at once for a subscription problem:
 
@@ -218,7 +222,7 @@ bash -c 'source "$HOME/.claude/agent-kit/lib/common.sh" && send_notification "de
 The phone message leaves the computer, so it holds only numbers, never project names: for
 example "Run done. 4 items wait for you."
 
-## 7. File formats
+## 6. File formats
 
 Every file starts with its title and the usage line, and ends with "Model switches" if there
 were any. Leave out a section with nothing in it.
@@ -280,7 +284,7 @@ Usage at start: 5-hour 12%, weekly 30%.
 - <point>: covered. "<short quote>" (<URL>)
 ```
 
-### Monthly: `YYYY-MM-DD-release-check.md`
+### Weekly: `YYYY-MM-DD-release-check.md`
 
 ```markdown
 # Release check YYYY-MM-DD
