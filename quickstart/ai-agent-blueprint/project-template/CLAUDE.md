@@ -8,7 +8,7 @@ except the reviewer (it works without this file on purpose).
 - The user owns the design and has the final say on everything.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the dev-toolkit
-  manager's daily, weekly and monthly runs). Agents never create or change scheduled
+  manager's daily and weekly runs). Agents never create or change scheduled
   tasks themselves.
 - ASSUMPTIONS ARE NOT ALLOWED. If anything is unclear, write a question in
   `.agent/questions.md` (format is in that file) and show it in the session too.
