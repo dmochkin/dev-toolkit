@@ -244,8 +244,9 @@ until the user approves it.
 
 ## Manager agent
 
-Written as a skill, not run yet. It needs the kit changes under [Open](#open) before it can
-work on a project: until then, no project has `.agent/to-manager/`.
+Written as a skill, not run yet. It needs the
+[kit changes for the user](#kit-changes-for-the-user) before it can work on a project: until
+then, no project has `.agent/to-manager/`.
 
 - A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
   folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
@@ -399,7 +400,7 @@ What the docs said on 2026-12-02:
 - A base done-checklist. The kit template already ships `.agent/done-checklist.md` with the
   general items, so a second copy would duplicate it.
 
-## Open
+## Kit changes for the user
 
 - Kit change: the kit's agents read the distributed rules in `.agent/rules/`
   (`coding-style.md` and `user-decisions.md`), the base for their work, so they
