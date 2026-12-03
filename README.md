@@ -37,8 +37,9 @@ runbook below is done by hand.
 
 ## Runbook
 
-Every change to dev-toolkit goes on a branch. The user reviews it and merges it into
-`main`.
+Every change to dev-toolkit goes on a branch made from `main`. The user pushes the branch,
+opens a pull request on GitHub, reviews it there and merges it. Nobody pushes to `main`
+directly.
 
 ### Start a new project
 

@@ -278,7 +278,8 @@ then, no project has `.agent/to-manager/`.
   beginning, so everything it writes is checked against the current state. A missed run
   needs no catch-up for the same reason: the next run reads the current state.
 - The manager commits to dev-toolkit on its own branch, `manager/YYYY-MM-DD`, made from
-  `main`, never on `main`. The user reviews the branch and merges it.
+  `main`, never on `main`. The user pushes the branch, opens a pull request, reviews it and
+  merges it on GitHub.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
 
@@ -405,7 +406,9 @@ What the docs said on 2026-12-02:
 
 - Kit change: the kit's agents read the distributed rules in `.agent/rules/`
   (`coding-style.md` and `user-decisions.md`), the base for their work, so they
-  don't spend tokens arguing over settled points. The user edits the kit.
+  don't spend tokens arguing over settled points. This includes the reviewer: it may read
+  `.agent/rules/` and nothing else in `.agent/`. The rules are not design or intent, so it
+  still judges the code alone. The user edits the kit.
 - Kit change: replace "Work starts only when the user says so. Nothing is fully automated."
   (kit `CLAUDE.md`, "The user decides") with the flag rule in
   [Manager agent](#manager-agent). The user edits the kit.
