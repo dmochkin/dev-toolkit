@@ -177,11 +177,11 @@ its effect instead (see [Distribute](#2-distribute)):
 
 ### recommendations/
 
-The manager's output, one file per run, named by what the run does:
-`YYYY-MM-DD-recommendations.md` (daily, see [Recommendations](#1-recommendations)),
-`YYYY-MM-DD-subscription-check.md` (weekly, see [Subscription check](#6-subscription-check))
-and `YYYY-MM-DD-release-check.md` (monthly, see [Release check](#5-release-check)). Only
-the recommendations file has items to tick.
+The manager's output, one file per check, named by what it holds:
+`YYYY-MM-DD-recommendations.md` (daily, see [Recommendations](#1-recommendations)), and
+`YYYY-MM-DD-subscription-check.md` and `YYYY-MM-DD-release-check.md` (both from the weekly
+run, see [Subscription check](#6-subscription-check) and [Release check](#5-release-check)).
+Only the recommendations file has items to tick.
 Git-ignored: losing a few recommendation files to a machine failure does little harm.
 
 ## quickstart/
@@ -265,13 +265,13 @@ then, no project has `.agent/to-manager/`.
   would cost money, the manager stops and flags it in the recommendations. See
   decision 1, "Budget: zero spend", in `rules/user-decisions.md`.
 - Runs on its own once a day, between 11pm and 5am, or when the user starts it.
-- The run kind comes from the prompt: `daily` (jobs 1 to 4), `weekly` (job 6) or `monthly`
-  (job 5). Each scheduled task the user sets up passes one of them.
+- The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
+  Each scheduled task the user sets up passes one of them.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
   work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the manager's daily run,
-  weekly subscription check and monthly release check). Agents never create or change
+  weekly subscription and release checks). Agents never create or change
   scheduled tasks themselves.
 
 ### Runs
@@ -298,8 +298,8 @@ then, no project has `.agent/to-manager/`.
 
 - One file per daily run: `management/recommendations/YYYY-MM-DD-recommendations.md`, one
   checkbox per item. Items are grouped under a heading for their kind: rule changes, stack
-  templates, kit, pins and projects. The weekly and monthly runs write their own files, so
-  no run rebuilds another's file on the same day.
+  templates, kit, pins and projects. The weekly run writes its own files, so no run
+  rebuilds another's file on the same day.
 - Built from each project's [daily review point](#daily-review-point) and from the
   improvement items in each project's retrospectives (`.agent/to-manager/retro.md`), plus
   the items the [pin check](#3-pin-check) and the [project list](#4-project-list) raise.
@@ -364,17 +364,18 @@ Runs with the daily run.
 
 ### 5. Release check
 
-Runs monthly, on the 1st. Uses web search, unless Anthropic's docs or the user say it is
-outside the subscription. Searches the internet for new versions and writes only the
+Runs weekly, after the subscription check, and only if that check passed. Uses web search,
+unless Anthropic's docs or the user say it is outside the subscription. Searches the internet for new versions and writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the
-new releases, and any it could not find, in `YYYY-MM-DD-release-check.md`. If a month's
-check was missed, the next recommendations file flags it, so the user can run it by hand.
+new releases, and any it could not find, in `YYYY-MM-DD-release-check.md`. If the last
+check is more than 8 days old, the next recommendations file flags it, so the user can run
+`/manager weekly` by hand.
 
 ### 6. Subscription check
 
-Runs weekly. Reads Anthropic's docs and support pages on what Claude Code's plans include,
+Runs weekly, before the release check. Reads Anthropic's docs and support pages on what Claude Code's plans include,
 and checks that everything the agents use is still covered by the subscription: the tools
 (web search included), scheduled tasks, models, and the rule that usage credits stay off.
 It also watches for any new limit on what a plan includes beyond models, for example Claude
