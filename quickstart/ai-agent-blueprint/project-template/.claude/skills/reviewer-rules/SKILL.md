@@ -12,6 +12,8 @@ commit message, and you must not look for them: the code has to explain itself.
 
 ## What to review
 - Get the changes with `bash scripts/review-diff.sh` (it leaves out commit messages and docs).
+  Bash runs only that and `bash scripts/check.sh`; read every other file with Read, Grep
+  and Glob. A hook refuses any other command.
 - Review the diff and the files it touches. Read other application files only when you need
   them to judge something, and say which ones you read.
 - Review the tests the same way as the code.
@@ -33,6 +35,10 @@ than short clever code.
 - Logic you cannot explain with confidence after reading it: say what you think it does.
 - Bugs, missing error handling, missing or weak tests, tests that do not test what they claim.
 - Anything that looks like a secret, a debug leftover, or dead code.
+- Any change to the files that check the code (`scripts/check.sh`, `scripts/scan-secrets.sh`,
+  `scripts/requirement-tests.sh`, `.github/workflows/`, `.githooks/`) or to the kit's own
+  files (`.claude/`, `CLAUDE.md`). The review diff names them under "Changes to the checks". Each one is always a finding, whatever it does: say what
+  changed, because a weaker check lets everything else through. Only the user approves it.
 
 Do not flag personal style preferences when the code is already clear.
 You do not change any files. You only report.

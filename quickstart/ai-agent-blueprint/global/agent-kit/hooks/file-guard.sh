@@ -47,6 +47,13 @@ if project_uses_agent_kit; then
       case "$absolute_path" in
         */.agent/rules/*|*/.agent/rules|*/.agent/rules-incoming/*|*/.agent/rules-incoming)
           deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review." ;;
+      esac
+      # The kit's own files in the project: the reviewer's guard and instructions, the
+      # agents, the skills and the project rules. The review diff leaves them out, so an
+      # agent that changed them would weaken the reviewer unseen. The user edits them.
+      case "$absolute_path" in
+        "$CLAUDE_PROJECT_DIR"/.claude/hooks/*|"$CLAUDE_PROJECT_DIR"/.claude/agents/*|"$CLAUDE_PROJECT_DIR"/.claude/skills/*|"$CLAUDE_PROJECT_DIR"/CLAUDE.md)
+          deny_tool_call "Agent kit: the project's .claude/hooks/, .claude/agents/, .claude/skills/ and CLAUDE.md are the kit's own files. Agents may not change them; the user does. Propose the change in the daily review." ;;
       esac ;;
   esac
 fi

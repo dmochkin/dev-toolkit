@@ -41,7 +41,7 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 5. **README**: the public basics.
 6. **Task list** (`.agent/tasks.md`) and **done checklist** (`.agent/done-checklist.md`):
    build both with the user from the PRD and design. One module per task, small enough for a
-   short review, with dependencies. The user sets "Approved by user: yes" (or tells you to).
+   short review, with dependencies and the PRD requirement ids it builds. The user sets "Approved by user: yes" (or tells you to).
 7. **Commit** the PRD, the design, the README, `scripts/check.sh` and any stack templates on
    the design branch. The pre-commit hook runs `scripts/check.sh`, so it must pass first; if
    it cannot pass yet, tell the user why and leave the commit to them. Never push.

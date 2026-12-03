@@ -100,6 +100,12 @@ if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rul
   deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review."
 fi
 
+# --- Kit projects: the kit's own files (the reviewer's guard and instructions, agents,
+# skills, project rules). The review diff leaves them out, so a change would be unseen.
+if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])(\\.claude/(hooks|agents|skills)|\\.claude([[:space:]\"';&|)]|\$)|CLAUDE\\.md)"; then
+  deny_tool_call "Agent kit: the project's .claude/hooks/, .claude/agents/, .claude/skills/ and CLAUDE.md are the kit's own files. Agents may not change them; the user does."
+fi
+
 # --- Running code straight from the internet.
 if command_matches '(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh'; then
   deny_tool_call "Agent kit: piping a download into a shell is not allowed. Ask the user."

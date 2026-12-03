@@ -25,6 +25,8 @@ except the reviewer (it works without this file on purpose).
   Stop work rather than risk a charge. If the app itself needs an AI API key, the user
   sets it up and keeps it where agents cannot read it.
 - Never read or write secrets (`.env`, keys, credentials). `.env.example` is fine.
+- Never change the project's `.claude/hooks/`, `.claude/agents/`, `.claude/skills/` or this
+  file: they are the kit's, and the user changes them. A hook refuses your writes.
 - Never change Claude settings, the agent kit, or git hooks, and never skip the
   pre-commit hook (`--no-verify`).
 - Never use the Fable model unless the user asks for it.
@@ -55,6 +57,7 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/to-manager/status.md` | Project status and current task, for the manager | no |
 | `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
+| `scripts/requirement-tests.sh` | Spec check: lists the tests named after each PRD requirement id | yes |
 
 ## Git
 - One branch per task, named after it (for example `t-03-health-endpoint`), made from `main`.

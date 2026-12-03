@@ -127,6 +127,13 @@ for denied in "echo x >> .agent/rules/coding-style.md" "sed -i '' s/a/b/ .agent/
               "rm -r .agent/rules" "cd .agent/rules && rm coding-style.md" "echo x > .agent/rules-incoming/coding-style.md" "cp /tmp/x.md \"$project/.agent/rules/coding-style.md\""; do
   check "kit project, deny: $denied" deny "$(decision_of bash-guard.sh "$(bash_call "$denied")")"
 done
+for denied in "echo x > .claude/hooks/reviewer-guard.sh" "sed -i '' s/a/b/ .claude/agents/reviewer.md" "rm -r .claude" \
+              "cp /tmp/x .claude/skills/reviewer-rules/SKILL.md" "echo x >> CLAUDE.md" "cd .claude/hooks && rm reviewer-guard.sh"; do
+  check "kit project, deny: $denied" deny "$(decision_of bash-guard.sh "$(bash_call "$denied")")"
+done
+check "kit project, allow: cat .claude/agents/reviewer.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .claude/agents/reviewer.md")")"
+check "plain project, allow: write its own skills" allow \
+  "$(decision_of bash-guard.sh "$(bash_call "cp /tmp/x .claude/skills/manager/SKILL.md")" "$plain_project")"
 check "kit project, allow: cat .agent/rules/coding-style.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .agent/rules/coding-style.md")")"
 check "manager session, allow: copy rules into a project" allow \
   "$(decision_of bash-guard.sh "$(bash_call "cp rules/coding-style.md ~/Developer/app/.agent/rules/")" "$plain_project")"
@@ -151,6 +158,12 @@ check "kit project: write distributed rules, relative" deny "$(decision_of file-
 check "kit project: read distributed rules" allow "$(decision_of file-guard.sh "$(file_call Read "$project/.agent/rules/coding-style.md")")"
 check "kit project: write plan" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/plans/next.md")")"
 check "kit project: write staged rules" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/rules-incoming/coding-style.md")")"
+for kit_file in .claude/hooks/reviewer-guard.sh .claude/agents/reviewer.md .claude/skills/reviewer-rules/SKILL.md CLAUDE.md; do
+  check "kit project: write $kit_file" deny "$(decision_of file-guard.sh "$(file_call Edit "$project/$kit_file")")"
+  check "kit project: read $kit_file" allow "$(decision_of file-guard.sh "$(file_call Read "$project/$kit_file")")"
+done
+check "kit project: write a CLAUDE.md in a subfolder" allow "$(decision_of file-guard.sh "$(file_call Write "$project/src/CLAUDE.md")")"
+check "plain project: write its own skills" allow "$(decision_of file-guard.sh "$(file_call Write "$plain_project/.claude/skills/x/SKILL.md")" "$plain_project")"
 check "manager session: write a project's rules" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/rules/coding-style.md")" "$plain_project")"
 
 echo "== usage recorder"

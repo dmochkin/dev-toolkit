@@ -46,11 +46,17 @@ blocks. If none can start: FULL STOP (section 6).
      set it to `waiting for user` and move to the next task that can.
    - Checks failed: send it back to the coder. Broken code never goes to the reviewer.
 5. Review loop (section 3).
-6. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
-7. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
+6. Spec check. The reviewer judges readability blind, so the check against the spec is
+   yours: run `bash scripts/requirement-tests.sh <the task's requirement ids>`. A
+   requirement with no test goes back to the coder. For each test it lists, read the test
+   and the requirement in `docs/prd.md` side by side, and write in the work log, per id,
+   whether the test checks what the requirement says. A test that does not goes back to the
+   coder as a finding.
+7. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
+8. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
    branch is ready for their review. The user approves, pushes and merges it on GitHub, or
    sends it back. You set it to `done` once it is merged (section 0, step 5).
-8. After a whole module is approved by the user: run a retrospective with the user
+9. After a whole module is approved by the user: run a retrospective with the user
    (section 7) before starting the next module.
 
 ## 3. Review loop

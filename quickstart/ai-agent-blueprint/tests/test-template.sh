@@ -131,6 +131,32 @@ review_output=$(cd "$project" && bash scripts/review-diff.sh)
 check "diff shows code" yes "$(grep -q 'hello, world' <<<"$review_output" && echo yes || echo no)"
 check "diff hides docs" no "$(grep -q 'Design note' <<<"$review_output" && echo yes || echo no)"
 check "diff hides commit message" no "$(grep -q 'MESSAGE-THE-REVIEWER' <<<"$review_output" && echo yes || echo no)"
+check "diff has no checks section without changes" no "$(grep -q 'Changes to the checks' <<<"$review_output" && echo yes || echo no)"
+printf '#!/bin/bash\necho checks passed\n# weakened\n' > "$project/scripts/check.sh"
+echo "# a quiet change to the reviewer" >> "$project/.claude/agents/reviewer.md"
+try_commit "small cleanup" >/dev/null
+review_output=$(cd "$project" && bash scripts/review-diff.sh)
+checks_section=$(sed -n '/^## Changes to the checks/,/^$/p' <<<"$review_output")
+check "diff names a changed check script" yes "$(grep -qx 'scripts/check.sh' <<<"$checks_section" && echo yes || echo no)"
+check "diff names a changed kit file" yes "$(grep -qx '.claude/agents/reviewer.md' <<<"$checks_section" && echo yes || echo no)"
+check "diff still hides kit file content" no "$(grep -q 'a quiet change to the reviewer' <<<"$review_output" && echo yes || echo no)"
+check "reviewer rules flag check script changes" yes "$(grep -q 'Each one is always a finding' "$project/.claude/skills/reviewer-rules/SKILL.md" && echo yes || echo no)"
+
+echo "== requirement tests (spec check)"
+mkdir -p "$project/tests"
+printf 'def test_r01_root_answers_hello():\n    pass\n\ndef test_r10_other():\n    pass\n' > "$project/tests/test_app.py"
+printf 'class ThingTest { void testR02ListsThings() {} int color12 = 1; }\n' > "$project/tests/ThingTest.java"
+requirement_output=$(cd "$project" && bash scripts/requirement-tests.sh)
+check "PRD requirements found and matched" 0 "$(cd "$project" && bash scripts/requirement-tests.sh >/dev/null; echo $?)"
+check "snake_case test listed for R-01" yes "$(grep -q 'tests/test_app.py:1:def test_r01_root_answers_hello' <<<"$requirement_output" && echo yes || echo no)"
+check "camel-case test listed for R-02" yes "$(grep -q 'tests/ThingTest.java' <<<"$(sed -n '/^R-02:/,/^R-/p' <<<"$requirement_output")" && echo yes || echo no)"
+check "R-1 is the same requirement as R-01" yes "$(cd "$project" && bash scripts/requirement-tests.sh R-1 | grep -q test_r01_root && echo yes || echo no)"
+check "test_r10 is not taken for R-1" no "$(cd "$project" && bash scripts/requirement-tests.sh R-1 | grep -q test_r10 && echo yes || echo no)"
+check "a word ending in digits is not a test name" "R-12: no test named after it" "$(cd "$project" && bash scripts/requirement-tests.sh R-12)"
+check "missing test exits 1" 1 "$(cd "$project" && bash scripts/requirement-tests.sh R-03 >/dev/null; echo $?)"
+check "the script itself is not a test" "R-01:" "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | head -n 1)"
+check "loop runs the spec check" yes "$(grep -q 'bash scripts/requirement-tests.sh <the task' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
+check "tasks list their requirements" yes "$(grep -q '^- Requirements: R-01' "$project/.agent/tasks.md" && echo yes || echo no)"
 
 echo "== reviewer guard"
 guard_decision() {
@@ -159,12 +185,22 @@ check "grep app folder" allow "$(guard_decision "$(grep_call "$project/src")")"
 check "grep whole project" deny "$(guard_decision "$(grep_call "")")"
 check "grep docs" deny "$(guard_decision "$(grep_call "docs")")"
 check "review diff script" allow "$(guard_decision "$(bash_call "bash scripts/review-diff.sh")")"
-check "git diff" allow "$(guard_decision "$(bash_call "git diff main -- src")")"
+check "review diff against a base" allow "$(guard_decision "$(bash_call "bash scripts/review-diff.sh main")")"
+check "checks script" allow "$(guard_decision "$(bash_call "bash scripts/check.sh")")"
+check "git diff" deny "$(guard_decision "$(bash_call "git diff main -- src")")"
 check "git log" deny "$(guard_decision "$(bash_call "git log --oneline")")"
 check "git show" deny "$(guard_decision "$(bash_call "git show HEAD")")"
 check "git -C . log" deny "$(guard_decision "$(bash_call "git -C . log")")"
 check "cat design" deny "$(guard_decision "$(bash_call "cat docs/design.md")")"
-check "cat app code" allow "$(guard_decision "$(bash_call "cat src/app.js")")"
+check "cat app code (use Read)" deny "$(guard_decision "$(bash_call "cat src/app.js")")"
+# The review's L5 probes: each of these used to get past the guard.
+for denied in "git diff main" "git branch -v" "cat doc*/design.md" 'find . -name "*.md" -exec cat {} +' \
+              'grep -rn "" . --include=*.md' "ls -R" "bash scripts/review-diff.sh; cat docs/design.md" \
+              "bash scripts/review-diff.sh && ls -R" "bash scripts/review-diff.sh --output=/tmp/x" \
+              "bash scripts/review-diff.sh main docs" "bash scripts/check.sh | tee /tmp/x" \
+              $'bash scripts/check.sh\ncat docs/design.md' "bash -c 'cat docs/design.md'"; do
+  check "L5 probe refused: $denied" deny "$(guard_decision "$(bash_call "$denied")")"
+done
 
 echo
 echo "Passed: $passed  Failed: $failed"
