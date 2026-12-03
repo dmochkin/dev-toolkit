@@ -20,6 +20,20 @@ left_out=(
   ':(exclude)CLAUDE.md'
 )
 
+# Files that check the code, and the kit's own files. A change to any of them is always a
+# finding (see the reviewer rules), so they are named here even though the kit files' content
+# stays left out below.
+checks_and_kit_files=(
+  scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh
+  .github/workflows .githooks .claude CLAUDE.md
+)
+changed_checks=$(git diff --name-only "$base_commit" HEAD -- "${checks_and_kit_files[@]}")
+if [ -n "$changed_checks" ]; then
+  echo "## Changes to the checks (always a finding)"
+  echo "$changed_checks"
+  echo
+fi
+
 echo "## Files changed"
 git diff --stat "$base_commit" HEAD -- . "${left_out[@]}"
 echo

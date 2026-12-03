@@ -4,7 +4,8 @@
 #   bash project-template/setup-project.sh <project folder>
 #
 # Never overwrites: files that already exist are skipped and listed, so you can merge by hand.
-# Also turns on the git pre-commit hook (secret scan + scripts/check.sh).
+# In a repository with no commits yet, commits the kit files on main. Then turns on the git
+# pre-commit hook (secret scan + scripts/check.sh).
 # The global part of the kit (~/.claude) is installed separately with global/install.sh.
 
 set -euo pipefail
@@ -60,10 +61,46 @@ if [ ! -d .git ]; then
   git init --quiet --initial-branch=main
   echo "Created a git repository on branch main."
 fi
+
+# The first commit holds the kit files, so main exists for task branches and review diffs.
+# It comes before the pre-commit hook is on, because scripts/check.sh fails on purpose until
+# the project sets it up. The secret scan still runs on it.
+first_commit=none
+if ! git rev-parse --verify --quiet HEAD >/dev/null; then
+  for kit_file in .gitignore "${copied[@]}"; do
+    git check-ignore -q -- "$kit_file" || git add -- "$kit_file"
+  done
+  if ! git diff --cached --quiet; then
+    if ! scan_output=$(bash scripts/scan-secrets.sh --staged 2>&1); then
+      echo "$scan_output" >&2
+      exit 1
+    fi
+    if ! git commit --quiet -m "Add the agent kit"; then
+      echo "Could not make the first commit. Set git user.name and user.email, then run this script again." >&2
+      exit 1
+    fi
+    first_commit=$(git rev-parse --short HEAD)
+  fi
+fi
 git config core.hooksPath .githooks
 
+# A push URL that cannot work, so an agent's push fails however the command is spelled.
+# It stays when the user adds the real URL with "git remote set-url origin <url>"; the
+# user pushes with that URL by name: git push "$(git remote get-url origin)" <branch>.
+git config remote.origin.pushurl no_push
+
 echo "Copied ${#copied[@]} files. Added $added_ignore_lines lines to .gitignore."
+if [ "$first_commit" != none ]; then
+  echo "First commit on main: $first_commit (the kit files)."
+fi
 echo "Pre-commit hook is on (git config core.hooksPath .githooks)."
+echo "Pushing to origin is off for agents (remote.origin.pushurl is no_push)."
+echo "  Add the remote:  git remote set-url origin <url>  (git remote add refuses now)"
+echo "  Push yourself:   git push \"\$(git remote get-url origin)\" <branch>"
+# Branch protection: with no remote yet this only says so; the agent loop refuses to start
+# a task until main is protected (UD-10). A remote that is not protected yet is reported,
+# not a failure, because the user may set it up after this script.
+bash scripts/check-branch-protection.sh --setup 2>&1 || true
 if [ ${#skipped[@]} -gt 0 ]; then
   echo "Skipped, because they already exist (merge by hand if needed):"
   printf '  %s\n' "${skipped[@]}"

@@ -16,6 +16,14 @@ Suggested session model: Sonnet (this is routine coordination).
    If not: STOP. Tell the user the list must be built and approved first (`designer` skill).
 3. Read the newest file in `.agent/plans/`, if any, and carry on from it.
 4. Read `.agent/questions.md`. Use answered questions; note what open ones block.
+5. Mark merged tasks done. You, the orchestrator, are the one who sets a task to `done`; no
+   one else does. Run `git checkout main` and `git pull --ff-only`, then
+   `git branch --merged main`. Each task in `waiting for user` whose branch is listed was
+   merged by the user: set it to `done`. If the user says they merged a task another way
+   (for example a squash merge, which this check cannot see), set it to `done` on their word.
+6. Run `bash scripts/check-branch-protection.sh`. It checks on GitHub that `main` takes
+   changes only through pull requests, blocks force pushes and cannot be deleted. If it
+   fails: STOP. Tell the user what it says is missing (UD-10). No task starts until it passes.
 
 ## 1. Readiness check (first run on a project, and whenever setup changed)
 Run the `coder` agent with: "Readiness check for the task list. Do not build."
@@ -26,8 +34,12 @@ the user's green flag. Do not start building until the user says go.
 Pick the next task with status `todo` whose dependencies are `done` and that no open question
 blocks. If none can start: FULL STOP (section 6).
 
-1. Read usage again. Write the starting numbers down for the work log.
-2. `git checkout main`, then `git checkout -b <task branch>`. Set the task to `in progress`.
+1. Read usage again. Write the starting numbers down for the work log. Run
+   `bash ~/.claude/agent-kit/take-rules.sh`: it takes in any rules the dev-toolkit manager
+   staged in `.agent/rules-incoming/`, so a task always runs under one set of rules.
+2. `git checkout main`, then `git pull --ff-only` (main must hold what the user merged on
+   GitHub), then `git checkout -b <task branch>`. If the pull fails, stop and tell the user:
+   local main has diverged, and only the user fixes main. Set the task to `in progress`.
    Set `.agent/to-manager/status.md` to `building`, current task T-xx with its name.
 3. Run the `coder` agent: "Build task T-xx on branch <branch>." Give it the task text.
 4. Read its report:
@@ -37,10 +49,17 @@ blocks. If none can start: FULL STOP (section 6).
      set it to `waiting for user` and move to the next task that can.
    - Checks failed: send it back to the coder. Broken code never goes to the reviewer.
 5. Review loop (section 3).
-6. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
-7. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
-   branch is ready for their review. The user approves and pushes, or sends it back.
-8. After a whole module is approved by the user: run a retrospective with the user
+6. Spec check. The reviewer judges readability blind, so the check against the spec is
+   yours: run `bash scripts/requirement-tests.sh <the task's requirement ids>`. A
+   requirement with no test goes back to the coder. For each test it lists, read the test
+   and the requirement in `docs/prd.md` side by side, and write in the work log, per id,
+   whether the test checks what the requirement says. A test that does not goes back to the
+   coder as a finding.
+7. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
+8. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
+   branch is ready for their review. The user approves, pushes and merges it on GitHub, or
+   sends it back. You set it to `done` once it is merged (section 0, step 5).
+9. After a whole module is approved by the user: run a retrospective with the user
    (section 7) before starting the next module.
 
 ## 3. Review loop

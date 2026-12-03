@@ -15,7 +15,9 @@ except the reviewer (it works without this file on purpose).
 - If blocked: continue other work that does not depend on the answer. If nothing can
   continue: FULL STOP, list the open questions, and wait.
 - The rules in `.agent/rules/` (`coding-style.md`, `user-decisions.md`) are settled.
-  Follow them, and do not re-raise them. To change one, propose it in the daily review.
+  Follow them, and do not re-raise them. Cite a rule by its id (`CS-05`, `UD-02`). Never
+  edit `.agent/rules/`: the manager overwrites it with dev-toolkit's copy, and a hook refuses
+  your writes. To change a rule, propose it in the daily review.
 
 ## Never
 - Never push, and never create, approve or merge pull requests. The user does that.
@@ -23,6 +25,8 @@ except the reviewer (it works without this file on purpose).
   Stop work rather than risk a charge. If the app itself needs an AI API key, the user
   sets it up and keeps it where agents cannot read it.
 - Never read or write secrets (`.env`, keys, credentials). `.env.example` is fine.
+- Never change the project's `.claude/hooks/`, `.claude/agents/`, `.claude/skills/` or this
+  file: they are the kit's, and the user changes them. A hook refuses your writes.
 - Never change Claude settings, the agent kit, or git hooks, and never skip the
   pre-commit hook (`--no-verify`).
 - Never use the Fable model unless the user asks for it.
@@ -49,15 +53,22 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/to-manager/retro.md` | Retrospective after every module; the manager collects its improvements | no |
 | `.agent/plans/` | Plan for the next stage, written whenever work stops | no |
 | `.agent/reviewer-reports/` | Reviewer findings per task and round | no |
-| `.agent/rules/` | Coding style and user decisions, copied from dev-toolkit by the manager | no |
+| `.agent/rules/` | Coding style and user decisions from dev-toolkit. The manager stages new copies in `.agent/rules-incoming/`; `take-rules.sh` takes them in at the start of a task | no |
 | `.agent/to-manager/status.md` | Project status and current task, for the manager | no |
 | `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
+| `scripts/requirement-tests.sh` | Spec check: lists the tests named after each PRD requirement id | yes |
+| `scripts/check-branch-protection.sh` | Checks that `main` is protected on GitHub; the build loop runs it before any task | yes |
+| `.github/workflows/checks.yml` | CI: the secret scan and `scripts/check.sh` again on every pull request | yes |
 
 ## Git
 - One branch per task, named after it (for example `t-03-health-endpoint`), made from `main`.
 - Small commits, one module at a time. No mega-branches or commits with thousands of lines.
 - The pre-commit hook scans for secrets and runs `scripts/check.sh`. Fix what it reports.
+  CI runs both again on every pull request.
+- A change to the files that check the code (`scripts/check.sh`, `scripts/scan-secrets.sh`,
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`, `.github/workflows/`) needs the user's yes; a hook asks.
+- Pushing to `origin` fails on purpose (its push URL is `no_push`). The user pushes.
 
 ## Models
 - Sonnet: clear-spec implementation, tests, routine edits and refactors, reviews, loops.

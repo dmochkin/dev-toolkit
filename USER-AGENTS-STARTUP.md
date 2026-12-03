@@ -6,7 +6,8 @@ dev-toolkit folder. `<project>` is the new project's folder name.
 ## Once per machine: install the kit's global part
 
 Adds the kit's guards (hooks and deny rules) to `~/.claude/settings.json`. The user runs this,
-because agents never change Claude settings. It needs `jq`.
+because agents never change Claude settings. It needs `jq`. The kit runs on macOS and Linux;
+Windows is not supported yet (a future improvement).
 
 ```bash
 bash quickstart/ai-agent-blueprint/global/install.sh
@@ -25,7 +26,34 @@ bash quickstart/ai-agent-blueprint/project-template/setup-project.sh ~/Developer
 
 This copies the kit's project files, never overwriting a file that already exists, and adds
 the kit's lines to `.gitignore`, including `.agent/`. If the folder has no git repository, it
-creates one on `main`. It turns on the pre-commit hook (secret scan and `scripts/check.sh`).
+creates one on `main`. In a repository with no commits yet, it commits the kit files as the
+first commit on `main`, so task branches have a base. Then it turns on the pre-commit hook
+(secret scan and `scripts/check.sh`).
+
+It also sets a push URL that cannot work (`remote.origin.pushurl` is `no_push`), so an
+agent's push fails however the command is spelled. You add the real remote and push from
+your own terminal, naming the URL:
+
+```bash
+git -C ~/Developer/<project> remote set-url origin <url>
+```
+
+```bash
+git -C ~/Developer/<project> push "$(git -C ~/Developer/<project> remote get-url origin)" <branch>
+```
+
+`git remote add` refuses once the push URL is set; use `set-url` as above.
+
+The project gets `.github/workflows/checks.yml`, which runs the secret scan and
+`scripts/check.sh` again on every pull request. Add the steps that install the project's
+language and tools to it during design.
+
+Before the build starts, turn on branch protection for `main` on GitHub (a branch protection
+rule or a ruleset): require a pull request before merging, block force pushes, block
+deletion, and require the "checks" job. The build loop runs
+`scripts/check-branch-protection.sh` before any task and refuses to start until `main` is
+protected (UD-10). It reads the protection through `gh`, so install the GitHub CLI and run
+`gh auth login` once. Setup with no remote yet only says the check is pending.
 
 ### 2. Copy the rules
 

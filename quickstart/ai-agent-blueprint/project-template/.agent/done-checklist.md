@@ -6,6 +6,9 @@ Add project-specific items at the bottom.
 Approved by user: no
 
 - [ ] Built as written in docs/design.md (or as the user decided, recorded in questions.md).
+- [ ] Every requirement the task lists has a test named after its id
+      (`bash scripts/requirement-tests.sh <ids>` passes), and the orchestrator checked that
+      each listed test checks what docs/prd.md says.
 - [ ] Tests written for the new code, and `bash scripts/check.sh` passes.
 - [ ] No open questions left for this task.
 - [ ] Reviewer approved (Sonnet rounds), and the final Opus pass findings are fixed.

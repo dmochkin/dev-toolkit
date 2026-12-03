@@ -10,6 +10,47 @@ project_uses_agent_kit() {
   [ -n "$CLAUDE_PROJECT_DIR" ] && [ -d "$CLAUDE_PROJECT_DIR/.agent" ]
 }
 
+# A session in dev-toolkit (or one of its worktrees), where the manager runs.
+# It has no .agent folder, but the usage gate applies to it too.
+session_is_dev_toolkit() {
+  [ -n "$CLAUDE_PROJECT_DIR" ] && [ -d "$DEV_TOOLKIT_DIR" ] || return 1
+  local session_dir toolkit_dir
+  session_dir=$(cd -P "$CLAUDE_PROJECT_DIR" 2>/dev/null && pwd) || return 1
+  toolkit_dir=$(cd -P "$DEV_TOOLKIT_DIR" && pwd)
+  case "$session_dir/" in "$toolkit_dir/"*) return 0 ;; esac
+  return 1
+}
+
+# Prints the real absolute path: links followed, "." and ".." gone, relative paths taken
+# from the project. The file need not exist yet (a Write creates it), so the deepest
+# folder that exists is resolved and the missing parts are added back.
+# Paths are compared after this, so ~/.claude/../.claude/agent-kit is still the kit.
+resolve_path() {
+  local path="$1" missing="" part resolved
+  case "$path" in
+    /*) ;;
+    *) path="${CLAUDE_PROJECT_DIR:-$(pwd)}/$path" ;;
+  esac
+  if [ -e "$path" ] && resolved=$(realpath "$path" 2>/dev/null); then
+    echo "$resolved"
+    return
+  fi
+  while [ -n "$path" ] && [ ! -d "$path" ]; do
+    missing="${path##*/}${missing:+/$missing}"
+    path="${path%/*}"
+  done
+  resolved=$(cd -P "${path:-/}" 2>/dev/null && pwd) || resolved=""
+  [ "$resolved" != / ] || resolved=""
+  while IFS= read -r -d / part; do
+    case "$part" in
+      ''|.) ;;
+      ..) resolved="${resolved%/*}" ;;
+      *) resolved="$resolved/$part" ;;
+    esac
+  done <<<"${missing:+$missing/}"
+  echo "${resolved:-/}"
+}
+
 paused_state_file() {
   echo "$CLAUDE_PROJECT_DIR/.agent/state/paused.json"
 }
@@ -88,7 +129,10 @@ is_night_resume_window() {
 
 format_time() {
   local seconds_since_1970="$1"
-  date -r "$seconds_since_1970" "+%a %H:%M" 2>/dev/null || echo "unknown time"
+  # date -r on macOS, date -d on Linux.
+  date -r "$seconds_since_1970" "+%a %H:%M" 2>/dev/null \
+    || date -d "@$seconds_since_1970" "+%a %H:%M" 2>/dev/null \
+    || echo "unknown time"
 }
 
 # Writes the pause file. A paused project refuses all work until it is resumed.

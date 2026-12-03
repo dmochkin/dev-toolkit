@@ -5,13 +5,17 @@
       "Bash(bash scripts/check.sh)",
       "Bash(bash scripts/review-diff.sh:*)",
       "Bash(bash scripts/scan-secrets.sh:*)",
+      "Bash(bash scripts/requirement-tests.sh:*)",
+      "Bash(bash scripts/check-branch-protection.sh)",
       "Bash(bash ~/.claude/agent-kit/pause.sh:*)",
+      "Bash(bash ~/.claude/agent-kit/take-rules.sh)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git checkout:*)",
       "Bash(git switch:*)",
+      "Bash(git pull --ff-only)",
       "Bash(git branch:*)",
       "Bash(git merge-base:*)"
     ]

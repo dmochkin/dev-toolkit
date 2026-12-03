@@ -5,6 +5,8 @@
 #   docs/ (PRD, design, runbook), .agent/ (plans, questions, tasks) except .agent/rules/,
 #   .claude/, README, CLAUDE.md,
 #   git history or commit messages.
+# Read, Grep and Glob are checked by path. Bash is an allow-list: only the review diff
+# script and the checks script, because any other command can read anything.
 
 hook_input=$(cat)
 tool_name=$(jq -r '.tool_name // ""' <<<"$hook_input")
@@ -59,15 +61,11 @@ case "$tool_name" in
 
   Bash)
     command_text=$(jq -r '.tool_input.command // ""' <<<"$hook_input")
-    # Git options may come before the subcommand, like "git -C app log".
-    if grep -Eq '(^|[^[:alnum:]_])git([[:space:]]+(-C|-c)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*[[:space:]]+(log|show|reflog|blame|annotate|cat-file|notes|format-patch|whatchanged|shortlog|rev-list)([^[:alnum:]_-]|$)' <<<"$command_text"; then
-      refuse "git history and commit messages are off limits. Use bash scripts/review-diff.sh."
-    fi
-    if grep -Eq '(^|[^[:alnum:]_])gh[[:space:]]' <<<"$command_text"; then
-      refuse "gh is off limits."
-    fi
-    if grep -Eq '(^|[[:space:]/"'"'"'=])(docs|\.agent|\.claude|\.git)(/|[[:space:]"'"'"']|$)|README|CLAUDE\.md|COMMIT_EDITMSG' <<<"$command_text"; then
-      refuse "this command touches files that are off limits (docs, .agent, .claude, .git, README, CLAUDE.md)."
+    # Exactly one of these, with nothing chained: the review diff (optionally against a
+    # branch or commit), or the checks. grep reads line by line, so a second line is refused.
+    case "$command_text" in *$'\n'*|*$'\r'*) refuse "one command per call, on one line." ;; esac
+    if ! grep -Eq '^[[:space:]]*bash[[:space:]]+(\./)?scripts/(review-diff\.sh([[:space:]]+[A-Za-z0-9][A-Za-z0-9._/~^-]*)?|check\.sh)[[:space:]]*$' <<<"$command_text"; then
+      refuse "the only commands allowed are 'bash scripts/review-diff.sh' (optionally with a base branch) and 'bash scripts/check.sh'. Read code with Read, Grep and Glob."
     fi
     ;;
 esac

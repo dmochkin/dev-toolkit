@@ -1,7 +1,6 @@
 # dev-toolkit design
 
-Status: design. The manager agent, the daily review point and the project status file
-described below do not exist yet. Each section says what exists today.
+Status: in use. Everything described here exists and works today.
 
 ## Purpose
 
@@ -15,7 +14,7 @@ and files that describe the user's own projects are git-ignored (see
 
 The user owns the pipeline. Every change to dev-toolkit needs the user's approval; a change
 without it is not valid. The one exception is factual updates, which the manager agent makes
-without approval: the factual columns of `management/stack.md`, the "Re-proposed" count in
+without approval: the factual columns of `management/stack.md`, the "Re-proposals" table in
 `management/discarded-rules.md`, and adding projects to and refreshing
 `management/projects.md` (see [Manager agent](#manager-agent)).
 
@@ -28,10 +27,19 @@ dev-toolkit/
 ├── README.md
 ├── USER-AGENTS-STARTUP.md
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 ├── .claude/
+│   ├── settings.json
+│   ├── agents/
+│   │   └── manager-opus.md
+│   ├── hooks/
+│   │   └── manager-guard.sh
 │   └── skills/
 │       └── manager/
-│           └── SKILL.md
+│           ├── SKILL.md
+│           └── scripts/
 ├── docs/
 │   └── design.md
 ├── rules/
@@ -44,22 +52,28 @@ dev-toolkit/
 │   ├── stack-sample.md
 │   ├── discarded-rules.md
 │   └── recommendations/     git-ignored
-└── quickstart/
-    ├── ai-agent-blueprint/
-    └── stack-templates/
-        └── python/
-            └── ruff.toml
+├── quickstart/
+│   ├── ai-agent-blueprint/
+│   └── stack-templates/
+│       └── python/
+│           └── ruff.toml
+└── tests/
+    └── test-manager.sh
 ```
 
 | Path | What it is | Why it is there |
 | --- | --- | --- |
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
-| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
-| `.claude/skills/manager/` | The manager agent's skill. | Claude Code finds a folder's skills under `.claude/skills/`. |
+| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md`, `management/stack.md` and `management/STOP.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
+| `.github/workflows/tests.yml` | Runs the three test suites on Linux for every pull request. | The kit must run on Linux (UD-09), and a pull request shows whether the tests pass. It uses no third-party actions. |
+| `.claude/skills/manager/` | The manager agent's skill, and `scripts/` with its mechanical jobs. | Claude Code finds a folder's skills under `.claude/skills/`. |
+| `.claude/hooks/manager-guard.sh` | The manager's guard: what it may write and run. | The skill and `manager-opus` load it from their frontmatter, so it runs only while the manager works. |
+| `.claude/agents/manager-opus.md` | The agent the manager hands a hard step to, on Opus, under the same guard. | Claude Code finds a folder's agents under `.claude/agents/`. |
+| `tests/test-manager.sh` | Tests for the manager's skill text, guard and scripts. | Run after any manager change, like the kit's tests. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
-| `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. The manager's own files go here once it is designed. |
+| `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. |
 | `quickstart/` | What a new project gets once, at startup. | After startup the project owns its copy. |
 
 ## Point Zero
@@ -69,9 +83,14 @@ loaded into it. Earlier project states are ignored.
 
 ## rules/
 
+Every rule and decision has a stable id: `CS-07` in `coding-style.md`, `UD-02` in
+`user-decisions.md`. An id never changes and is never reused. A changed rule keeps its id;
+a removed rule's id is retired for good; a new rule takes the next free id, which each file
+states at its top. Everyone cites rules by id: reviewers, the manager, the discarded list.
+
 ### coding-style.md
 
-The coding style handbook. Added once the user's review of the draft is done.
+The coding style handbook. Reviewers judge code against it.
 
 ### user-decisions.md
 
@@ -150,30 +169,38 @@ Statuses:
 
 ### discarded-rules.md
 
-Rules the user removed from or replaced in `coding-style.md` or `user-decisions.md`. When a
-rule changes, its old wording goes on this list. It starts empty.
+Rules the user changed in or removed from `coding-style.md` or `user-decisions.md`, keyed by
+id. It starts empty. Two tables:
 
-It is a table with one row per change:
+**Discarded**, one row per change:
 
 | Column | Holds |
 | --- | --- |
-| Date and time | When the rule was removed or replaced. |
+| Id | The rule's id, such as `CS-07`. |
+| Date and time | When the rule was changed or removed. |
 | File | `coding-style.md` or `user-decisions.md`. |
 | Old wording | The rule as it was. |
-| New wording | The rule that replaced it, or "deleted". |
-| Re-proposed | How many times projects have proposed the old wording again. Starts at 0. |
+| New wording | The rule's new text, or "deleted". |
 
-Only the manager uses it, so it stays in dev-toolkit and is not distributed. Projects get
-its effect instead (see [Distribute](#2-distribute)):
+**Re-proposals**, one row per id, project and source date (the date of the daily review or
+retro that proposed it). It is a set, not a counter, so a rerun, or a night when a project
+is skipped, adds nothing. How often a rule came back is the number of its rows.
 
-- When distributing, the manager removes any discarded rule from a project's copy.
-- When collecting, the manager checks local additions and daily review items against the
-  list, so a discarded rule is never offered back to the user (no load/unload cycle).
-  Project agents don't need to know the list.
-- Each time a project proposes a discarded rule again, the manager adds 1 to that rule's
-  "Re-proposed" count. Every recommendations file lists the re-proposed rules of that run,
-  with the project and the running count, for information only, not as items to tick.
-  Repeats cost tokens, and a rule that keeps coming back may have been discarded wrongly.
+The master always wins. While an id is in the master, the master's text is the rule and the
+"Discarded" rows are only its history; a rule that goes from A to B and back to A is simply
+the master's current text, with both old wordings in the history.
+
+Only the manager uses the file, so it stays in dev-toolkit and is not distributed:
+
+- Projects get a plain copy of the master, so a discarded rule cannot survive in a project.
+- When collecting, the manager compares daily review and retro items with the discarded
+  rules by meaning, not wording, so a reworded proposal is caught too and a discarded rule
+  is never offered back to the user (no load/unload cycle). Project agents don't need to
+  know the list.
+- Each time a project proposes a discarded rule again, the manager adds a "Re-proposals"
+  row (`scripts/add-reproposal.sh`, which skips a row that is already there). Every recommendations file lists that run's re-proposed rules, with the project and
+  the number of rows, for information only, not as items to tick. Repeats cost tokens, and
+  a rule that keeps coming back may have been discarded wrongly.
 
 ### recommendations/
 
@@ -188,8 +215,8 @@ Git-ignored: losing a few recommendation files to a machine failure does little 
 
 ### ai-agent-blueprint/
 
-The agent kit. The user moves it here from `~/Developer/ai-agent-test/`. The manager cannot
-change it: kit changes are proposals the user applies by hand.
+The agent kit. The manager cannot change it: kit changes are proposals the user applies by
+hand.
 
 ### stack-templates/
 
@@ -249,10 +276,6 @@ until the user approves it.
 
 ## Manager agent
 
-Written as a skill, not run yet. It needs the
-[kit changes for the user](#kit-changes-for-the-user) before it can work on a project: until
-then, no project has `.agent/to-manager/`.
-
 - A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
   folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
   user or by a desktop scheduled task the user set up. It is an orchestrator, like the kit's
@@ -263,8 +286,13 @@ then, no project has `.agent/to-manager/`.
 - Follows the same budget rule as every other agent: zero spend beyond the base subscription,
   which is already paid for. No extra usage, credits, paid APIs or paid tools. If a job
   would cost money, the manager stops and flags it in the recommendations. See
-  decision 1, "Budget: zero spend", in `rules/user-decisions.md`.
-- Runs on its own once a day, between 11pm and 5am, or when the user starts it.
+  UD-01, "Budget: zero spend", in `rules/user-decisions.md`.
+- Runs on its own once a day at 05:15, or when the user starts it. The scheduled tasks the
+  user sets up run the daily run at 05:15 and the weekly run once a week after it, just
+  after the kit's night resume window (23:00 to 05:00, `NIGHT_RESUME_START_HOUR` and
+  `NIGHT_RESUME_END_HOUR` in the kit's `config.sh`). So the manager does not take the
+  usage that paused projects wait for at night. A project that resumed at night may still
+  be working; both stay under the kit's usage gate.
 - The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
   Each scheduled task the user sets up passes one of them.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
@@ -276,14 +304,45 @@ then, no project has `.agent/to-manager/`.
 
 ### Runs
 
-- A run starts only if the 5-hour usage window is at 70% or below. Above that, it does not
-  start, so it is not cut off half way.
-- A run is all or nothing. If it stops before the end, the next run starts again from the
-  beginning, so everything it writes is checked against the current state. A missed run
-  needs no catch-up for the same reason: the next run reads the current state.
-- The manager commits to dev-toolkit on its own branch, `manager/YYYY-MM-DD`, made from
-  `main`, never on `main`. The user pushes the branch, opens a pull request, reviews it and
-  merges it on GitHub.
+- A run starts only if both the 5-hour and the weekly usage window are at 70% or below,
+  the reading is fresh and extra usage is off (`scripts/usage-ok.sh`). Above that, it does
+  not start, so it is not cut off half way.
+- The kit's usage gate applies to every session in dev-toolkit, as it does in kit projects:
+  no fresh usage reading or extra usage on means every tool is refused, and 80% is a hard
+  stop. dev-toolkit has no `.agent/` folder, so the gate refuses there but never pauses.
+- Runs keep no state of their own. Nothing is marked "applied", "carried over" or
+  "answered" in any file: every run works it out again from the files and git
+  (`scripts/carry-over.sh`), so a run that stops half way, or runs twice, does no harm, and
+  a missed run needs no catch-up.
+- The mechanical jobs are scripts in `.claude/skills/manager/scripts/`, tested by
+  `tests/test-manager.sh`: the usage check, the branch, the project list, the pin check,
+  carry-over, re-proposals, distribution, the release lookup and the notification. The
+  model keeps the judgement: collecting and wording proposals, applying approved items,
+  and acting on answers.
+- The manager commits to dev-toolkit on its own branch, never on `main`. The user pushes
+  the branch, opens a pull request, reviews it and merges it on GitHub.
+- At most one manager branch is open. `scripts/start-branch.sh` updates `main` with
+  `--ff-only`, then reuses the one `manager/*` branch whose pull request is not merged, or
+  makes `manager/YYYY-MM-DD` from `main`. With two open, it stops. A branch whose pull
+  request was squash-merged or closed counts as open until the user deletes it locally.
+
+### Guard
+
+The manager is the one agent that reaches outside its own folder, so its reach is enforced
+by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill and the
+`manager-opus` agent load it in their frontmatter, so it runs only while the manager works;
+the kit's global guards run as well.
+
+- File writes: only `rules/`, `management/` and `quickstart/stack-templates/` in dev-toolkit,
+  and `.agent/rules/` or `.agent/rules-incoming/` in a project. Paths are resolved first
+  (`..` and symlinks), so they cannot be dressed up. In `management/recommendations/`, only
+  this run's files, the ones named with today's date: earlier files are the user's record.
+- Bash: an allow-list. Reading commands (`ls`, `cat`, `grep`, `find` without `-exec` or
+  `-delete`, ...), safe git commands (status, log, show, diff, add, commit, checkout,
+  listing branches, `pull --ff-only`, fetch without a refspec), and the scripts in
+  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables.
+- Other tools: reading, searching, web search, the usage tool, and the `manager-opus` agent.
+  Scheduled tasks, other agents and every other tool are refused.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
 
@@ -306,38 +365,46 @@ then, no project has `.agent/to-manager/`.
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
-- The next daily run applies every ticked item and marks it "applied" in that file.
-- Unticked items carry over into the next daily file, once: the file they came from marks
-  them "carried over". So nothing is lost and nothing is offered twice.
+- Every item and question has a stable id, given when it is first offered and kept when
+  it is carried over: `I-YYYY-MM-DD-NN` and `Q-YYYY-MM-DD-NN`.
+- The next daily run reads only the latest earlier recommendations file, the one where the
+  user ticks. It applies every ticked item, one commit each, with the item's id in a
+  `Manager-Item:` commit trailer. An item is applied when its id is in a trailer on
+  `main`, and waits for the user's merge while the trailer is only on the open manager
+  branch, so a rerun never applies it twice. The manager never edits an earlier file.
+- Unticked items carry over into the next daily file with the same id. Because only the
+  latest file is read, nothing is lost and nothing is offered twice; a tick in an older
+  file is ignored.
 - A struck-through item is rejected: it is dropped and never offered again.
 - Every file (the weekly ones too) opens with three separate sections, so the user does not
   hunt for what needs them: **Questions** (to answer), **To do** (for the user to do: kit
   items, pins to pass on, a missed check, project problems) and **Notes** (information
   only).
 - A question has a checkbox and an "Answer:" line. The user writes the answer and ticks the
-  box. The next daily run acts on it within the manager's limits, puts anything it may not
-  do under "To do", and marks the question "answered". It never asks an answered or
-  struck-through question again. Unanswered questions carry over like unticked items.
+  box. The next daily run acts on it within the manager's limits and puts anything it may
+  not do under "To do". An answered question is not carried over, so it is never asked
+  again, and neither is a struck-through one. Unanswered questions carry over like unticked
+  items, from the daily file and from the weekly files written since.
 
 ### 2. Distribute
 
-- Copies every file in `rules/` into every project's `.agent/rules/`, under the same name.
-  `.agent/` is git-ignored in the projects, so the copies are not committed there.
+- Copies every file in `rules/` from dev-toolkit's `main` branch (`git show
+  main:rules/<file>`, in `scripts/distribute.sh`) into every project's `.agent/rules/`, under
+  the same name. Only what the user merged reaches projects: never the working tree, and
+  never a rule that waits in an open manager branch. `.agent/` is git-ignored in the
+  projects, so the copies are not committed there.
 - Targets: every project in `management/projects.md`. Later: an active / backlog / inactive
   pipeline, as one more field in `projects.md`.
-- One rule is one numbered item in `coding-style.md` (numbered within its section) or one
-  numbered decision in `user-decisions.md`. The numbers give the order only and move up
-  when a rule is removed, so the merge matches rules by their exact wording, never by
-  number. `management/discarded-rules.md` records wording too.
-- dev-toolkit is always the master of the rules. Collect and distribute happen at different
-  times, so distribution of `coding-style.md` and `user-decisions.md` works like a git merge:
-  - A rule in the master and not in the project copy is added to the copy.
-  - A rule in `management/discarded-rules.md` is removed from the project copy.
-  - A rule only in the project copy, and not discarded, is a local addition not yet
-    collected. It is kept, and offered in the next recommendations.
-- A project with status `building` or `paused` may be working at night, so distribution to it
-  is skipped. The recommendations file says which projects were skipped and why. The next
-  run retries, or the user runs it by hand while the project is idle.
+- dev-toolkit is always the master of the rules. Distribution is a plain overwrite, never a
+  merge: a project's copy is the master's file, byte for byte. Projects have no local
+  additions: the kit's guards refuse project agents' writes to `.agent/rules/`, and a rule a
+  project wants goes through its daily review instead.
+- Rules are staged, not written in place: the manager writes them to the project's
+  `.agent/rules-incoming/`, and the project's agents take them into `.agent/rules/` with
+  the kit's `take-rules.sh` at the start of each task (`agent-loop`) and of design work
+  (`designer`). So rules never change under a running task, and no project is skipped for
+  building or being paused, which would starve a project that builds at night. Project
+  agents can write neither folder; the kit's guards refuse it.
 
 ### 3. Pin check
 
@@ -348,19 +415,21 @@ Runs with the daily run. Reads each managed project's pinned versions and keeps 
   in a stack migration whether to remove it.
 - A version that is not pinned exactly is a range or a moving tag, for example
   `python:3.15-slim`, `ruff>=0.17`, `"react": "^18.3.1"` or `postgres:latest`: what runs can
-  change without anyone deciding (decision 2). The pin check adds an item: "Pin <item> in
+  change without anyone deciding (UD-02). The pin check adds an item: "Pin <item> in
   <project> to <exact version>", with the version `stack.md` lists for other projects, or a
   question if it lists none. The manager never edits project code, so a ticked pin item is
   passed to the user for the project's agents.
 
-Pin files it reads: `pyproject.toml`, `requirements*.txt`, `Dockerfile` (`FROM` lines),
-`compose.yaml` (`image:` lines) and `package.json`. A new stack adds its pin files to this
-list.
+Pin files it reads (`scripts/pin-check.sh`): `pyproject.toml` (dependency lists),
+`requirements*.txt`, `Dockerfile*` (`FROM` lines), the compose files (`image:` lines) and
+`package.json`. An image pinned by digest counts as exact. A new stack adds its pin files to
+the script and its tests.
 
 ### 4. Project list
 
 Runs with the daily run.
 
+- `scripts/list-projects.sh` finds the projects and reads their status files.
 - Adds a project to `management/projects.md` when it finds the kit loaded in a project
   folder in `~/Developer` that is not yet listed: one with an `.agent/to-manager/status.md`.
 - Refreshes each project's Summary, Status and Current task from its `README.md` and
@@ -373,7 +442,10 @@ Runs with the daily run.
 ### 5. Release check
 
 Runs weekly, after the subscription check, and only if that check passed. Uses web search,
-unless Anthropic's docs or the user say it is outside the subscription. Searches the internet for new versions and writes only the
+unless Anthropic's docs or the user say it is outside the subscription. Packages on PyPI
+or npm, and projects with GitHub releases, are looked up in their registry by
+`scripts/release-lookup.sh`, exactly and without web search; the rest (base images, Python
+itself) on their own release pages. It writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the
@@ -393,8 +465,9 @@ Code becoming available only on Max.
   notification, and a "Stop" section at the top of `YYYY-MM-DD-subscription-check.md`,
   which also lists each point checked, with a quote and URL.
 - All agent work is then blocked and stays stopped until the user has resolved it. The
-  manager writes `management/STOP.md` with the reason; the kit's hooks refuse every tool
-  call while it exists; only the user deletes it.
+  manager writes the subscription-check file, sends the notification, and writes
+  `management/STOP.md` with the reason last, because the kit's hooks refuse every tool call
+  while it exists, the manager's own included. Only the user deletes it. It is git-ignored.
 
 > **Models that need usage credits never run.** Desktop can skip a scheduled task whose model
 > requires usage credits on the plan, "including Run now"
@@ -420,30 +493,64 @@ What the docs said on 2026-12-02:
 - A base done-checklist. The kit template already ships `.agent/done-checklist.md` with the
   general items, so a second copy would duplicate it.
 
-## Kit changes for the user
+## Kit changes from this design (applied)
 
-- Kit change: the kit's agents read the distributed rules in `.agent/rules/`
-  (`coding-style.md` and `user-decisions.md`), the base for their work, so they
-  don't spend tokens arguing over settled points. This includes the reviewer: it may read
-  `.agent/rules/` and nothing else in `.agent/`. The rules are not design or intent, so it
-  still judges the code alone. The user edits the kit.
-- Kit change: replace "Work starts only when the user says so. Nothing is fully automated."
-  (kit `CLAUDE.md`, "The user decides") with the flag rule in
-  [Manager agent](#manager-agent). The user edits the kit.
-- Kit change: the reviewer reports move from `.agent/reviews/` to `.agent/reviewer-reports/`,
-  and `.agent/retro.md` moves to `.agent/to-manager/retro.md` (kit `CLAUDE.md`, the
-  `agent-loop` skill and `setup-project.sh`). The user edits the kit.
-- Kit change: during design, the `designer` skill asks the user for versions and stack
-  templates (see [stack.md](#stackmd)). The user edits the kit.
-- Kit change: the kit's `usage-gate.sh` refuses every tool call, in every session, while
+These kit changes came from this design. All of them are in the kit and covered by its tests
+(`tests/test-hooks.sh`, `tests/test-template.sh`); they stay listed so their reasons are kept.
+
+- The kit's agents read the distributed rules in `.agent/rules/` (`coding-style.md` and
+  `user-decisions.md`), the base for their work, so they don't spend tokens arguing over
+  settled points. This includes the reviewer: it may read `.agent/rules/` and nothing else
+  in `.agent/`. The rules are not design or intent, so it still judges the code alone.
+- Kit `CLAUDE.md`, "The user decides", has the flag rule from
+  [Manager agent](#manager-agent).
+- Reviewer reports are in `.agent/reviewer-reports/`, and the retrospective is in
+  `.agent/to-manager/retro.md` (kit `CLAUDE.md`, the `agent-loop` skill and
+  `setup-project.sh`).
+- During design, the `designer` skill asks the user for versions and stack templates (see
+  [stack.md](#stackmd)).
+- The kit's `usage-gate.sh` refuses every tool call, in every session, while
   `~/Developer/dev-toolkit/management/STOP.md` exists (see
-  [Subscription check](#6-subscription-check)). The user edits the kit.
-- Kit change: the kit's agents write `.agent/to-manager/status.md` and the daily reviews in
-  `.agent/to-manager/daily-reviews/` (see
-  [Project status file](#project-status-file)). The user edits the kit.
-- Kit change: the kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks and
-  hard resets while a project is on `main`, because `main` changes only through a pull
-  request the user merges on GitHub. The user edits the kit.
-
-The exact edits for all of these are in the user's recommendations file of 2026-12-02,
-approved on that day.
+  [Subscription check](#6-subscription-check)).
+- The kit's agents write `.agent/to-manager/status.md` and the daily reviews in
+  `.agent/to-manager/daily-reviews/` (see [Project status file](#project-status-file)).
+- The kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks, reverts, `am`,
+  resets and a `git pull` that is not `--ff-only` while a project is on `main`, or when the
+  command itself switches to `main`. It refuses moving `main` from another branch
+  (`branch -f`, `update-ref`, a fetch into `main`) anywhere. `main` changes only through a
+  pull request the user merges on GitHub.
+- The build loop runs the project's `scripts/check-branch-protection.sh` before any task
+  (UD-10). Through read-only `gh api` calls, it checks that `main` takes changes only
+  through pull requests, blocks force pushes and cannot be deleted, from classic branch
+  protection or a ruleset. With no remote, `gh` missing or not logged in, or protection off,
+  it stops the loop and says what is missing. `setup-project.sh` runs it with `--setup`,
+  where no remote yet is fine. The agent runs only the script, so the guard needs no change.
+- The guards are a safety net, not a guarantee: a command can always be spelled in a way no
+  pattern foresees. The guarantees are elsewhere:
+  - `setup-project.sh` sets a push URL that cannot work (`remote.origin.pushurl no_push`),
+    so a push fails however it is spelled. The user pushes by naming the real URL.
+  - The project's `.github/workflows/checks.yml` reruns the secret scan and
+    `scripts/check.sh` on every pull request, so skipping the local hook gains nothing.
+  - `file-guard.sh` compares real paths (links followed, `..` gone), so
+    `~/.claude/../.claude/agent-kit` is still the kit.
+- In a kit project, a change to `scripts/check.sh`, `scripts/scan-secrets.sh`,
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh` or
+  `.github/workflows/` needs the user's yes, from both
+  guards, because a weaker check is the one way left to get bad code past CI.
+- `bash-guard.sh` also refuses: `git` and `gh` called by a path, git options with separate
+  values (`--work-tree . push`), aliases, remote and push URL changes, `gh repo`
+  create/fork/edit/delete, `gh gist`, `gh release` changes, writing `gh api` calls, any
+  `core.hooksPath` or `GIT_CONFIG_*` setting, any `.githooks` path, `.env` files with any
+  suffix (but `.example`, `.sample`, `.template`) and globs that match them, recursive greps
+  of the project root or home, reading the environment (`printenv`, a bare `env`), and any
+  writer in a command that names `~/.claude`, the kit or a settings file. It asks before a
+  download is run in the same command, and refuses one run straight in a shell.
+- It allows a commit message that contains `-n`, a search for a key's name
+  (`grep -rn OPENAI_API_KEY src/`; only setting or reading a key's value is refused), and the
+  word `profiles` (only the macOS `profiles` command with a subcommand or flag is refused).
+- The kit runs on macOS and Linux (UD-09): notifications use `osascript` on macOS and
+  `notify-send` on Linux when it is there, and the hooks refuse Linux system commands
+  (`systemctl`, `crontab`, firewalls) and ask before `apt`, `dnf`, `snap` and other
+  installs. Windows is a future improvement.
+- dev-toolkit's `.github/workflows/tests.yml` runs the three test suites on Linux for every
+  pull request.
