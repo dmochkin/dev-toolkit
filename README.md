@@ -22,10 +22,10 @@ A private repo, likely to go public later; it never holds secrets.
 - **New project:** follow `USER-AGENTS-STARTUP.md`.
 - **Rules:** every file in `rules/` is what project agents work from. Each project keeps a
   copy in its git-ignored `.agent/rules/` folder.
-- **Versions:** take them from `management/stack.md`. Upgrades happen on planned stack
-  migration days, when all projects move together.
+- **Versions:** take them from `management/stack.md`. Upgrades happen in a planned stack
+  migration, when all projects move together.
 - **Stack templates:** a project commits its own copy, because its checks run in Docker and
-  must see the files in a fresh clone. It takes changes on stack migration days.
+  must see the files in a fresh clone. It takes changes in a stack migration.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
   that approval is not valid.
 
@@ -66,7 +66,7 @@ Copy every file in `rules/` into the project's `.agent/rules/` folder.
 Add a section to `management/projects.md`, using the fields in
 [docs/design.md](docs/design.md#projectsmd).
 
-### Stack migration day
+### Stack migration
 
 1. Pick the new versions from the "Latest release" column of `management/stack.md`.
 2. Update the pins in every managed project and in `quickstart/stack-templates/`.

@@ -1,5 +1,5 @@
 # Base lint and format config for Python projects.
-# Copy into the project's repo root; update it only on stack migration days.
+# Copy into the project's repo root; update it only in a stack migration.
 
 required-version = "==0.17.6"
 target-version = "py315"

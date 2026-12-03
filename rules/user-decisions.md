@@ -28,7 +28,7 @@ Packages, base images and tools are pinned to an exact version, never a moving t
   similar is listed, the user drafts the version. After design, the project's own pin files
   are the source.
 - Reason: every run on every machine uses the same versions, and upgrades happen on purpose,
-  on stack migration days.
+  in a stack migration.
 
 ## 3. Ship a .dockerignore
 

@@ -136,7 +136,7 @@ Statuses:
   4. Latest release
   5. Release date of the latest release
   6. Used by (repos/projects)
-- Upgrades happen on planned "stack migration days", when all projects move together.
+- Upgrades happen in a planned "stack migration", when all projects move together.
 - Starts with the column headers only. Rows are added as projects are loaded with the kit.
 - Also lists the [stack templates](#stack-templates) that exist, per stack, so the user can
   see which to copy into a new project.
@@ -192,8 +192,8 @@ and the lint config it runs cannot drift apart.
   in `management/stack.md` and `management/stack-sample.md`.
 
 Each project commits its own copy in its repo, because `check.sh` runs in Docker and must
-see the config in a fresh clone. Projects take changes to these files on stack migration
-days, not through distribution.
+see the config in a fresh clone. Projects take changes to these files in a stack migration,
+not through distribution.
 
 ## Project .agent folder
 
