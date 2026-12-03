@@ -84,11 +84,19 @@ if ! git rev-parse --verify --quiet HEAD >/dev/null; then
 fi
 git config core.hooksPath .githooks
 
+# A push URL that cannot work, so an agent's push fails however the command is spelled.
+# It stays when the user adds the real URL with "git remote set-url origin <url>"; the
+# user pushes with that URL by name: git push "$(git remote get-url origin)" <branch>.
+git config remote.origin.pushurl no_push
+
 echo "Copied ${#copied[@]} files. Added $added_ignore_lines lines to .gitignore."
 if [ "$first_commit" != none ]; then
   echo "First commit on main: $first_commit (the kit files)."
 fi
 echo "Pre-commit hook is on (git config core.hooksPath .githooks)."
+echo "Pushing to origin is off for agents (remote.origin.pushurl is no_push)."
+echo "  Add the remote:  git remote set-url origin <url>  (git remote add refuses now)"
+echo "  Push yourself:   git push \"\$(git remote get-url origin)\" <branch>"
 if [ ${#skipped[@]} -gt 0 ]; then
   echo "Skipped, because they already exist (merge by hand if needed):"
   printf '  %s\n' "${skipped[@]}"

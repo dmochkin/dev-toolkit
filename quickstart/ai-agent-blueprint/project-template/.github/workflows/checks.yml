@@ -1,0 +1,38 @@
+# Runs the secret scan and scripts/check.sh again on every pull request, so skipping the
+# local pre-commit hook gains nothing. Branch protection on main should require this check.
+#
+# Add the steps that install the project's language and tools before "Tests and lint"
+# (scripts/check.sh fails on purpose until the project sets it up). Agents need the user's
+# yes to change this file.
+# No third-party actions: the code is fetched with plain git, so nothing outside this file runs.
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet .
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            fetch --quiet --depth=1 "https://github.com/$REPOSITORY" "$COMMIT"
+          git checkout --quiet FETCH_HEAD
+
+      - name: Secret scan
+        run: bash scripts/scan-secrets.sh --all
+
+      - name: Tests and lint
+        run: bash scripts/check.sh

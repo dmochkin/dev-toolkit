@@ -69,6 +69,30 @@ check "to-manager ignored by git" yes "$(git -C "$project" check-ignore -q .agen
 check ".agent ignored by git" yes "$(git -C "$project" check-ignore -q .agent/questions.md && echo yes || echo no)"
 check "runbook ignored by git" yes "$(git -C "$project" check-ignore -q docs/runbook.md && echo yes || echo no)"
 check "pre-commit hook on" .githooks "$(git -C "$project" config core.hooksPath)"
+workflow="$project/.github/workflows/checks.yml"
+check "CI workflow copied" yes "$(exists .github/workflows/checks.yml)"
+check "CI workflow is in the first commit" yes "$(git -C "$project" ls-files --error-unmatch .github/workflows/checks.yml >/dev/null 2>&1 && echo yes || echo no)"
+check "CI runs on pull requests" yes "$(grep -q '^  pull_request:' "$workflow" && echo yes || echo no)"
+check "CI runs the secret scan" yes "$(grep -q 'run: bash scripts/scan-secrets.sh --all' "$workflow" && echo yes || echo no)"
+check "CI runs check.sh" yes "$(grep -q 'run: bash scripts/check.sh' "$workflow" && echo yes || echo no)"
+check "CI runs on Linux" yes "$(grep -q 'runs-on: ubuntu-' "$workflow" && echo yes || echo no)"
+repo_workflow="$(cd "$template/../../.." && pwd)/.github/workflows/tests.yml"
+for checked_workflow in "$workflow" "$repo_workflow"; do
+  check "$(basename "$checked_workflow"): no third-party actions" 0 "$(grep -c 'uses:' "$checked_workflow")"
+  check "$(basename "$checked_workflow"): reads only" yes "$(grep -q 'contents: read' "$checked_workflow" && echo yes || echo no)"
+done
+for suite in quickstart/ai-agent-blueprint/tests/test-hooks.sh quickstart/ai-agent-blueprint/tests/test-template.sh tests/test-manager.sh; do
+  check "dev-toolkit CI runs $suite" yes "$(grep -q "run: bash $suite" "$repo_workflow" && echo yes || echo no)"
+done
+check "push URL cannot work" no_push "$(git -C "$project" config remote.origin.pushurl)"
+push_target="$work_folder/push-target.git"
+git init -q --bare "$push_target"
+git -C "$project" remote set-url origin "$push_target" 2>/dev/null
+check "user can add the real URL with set-url" "$push_target" "$(git -C "$project" remote get-url origin)"
+check "push to origin fails" failed "$(git -C "$project" push -q origin main >/dev/null 2>&1 && echo pushed || echo failed)"
+check "push with -u, to origin, fails" failed "$(git -C "$project" push -q -u origin HEAD >/dev/null 2>&1 && echo pushed || echo failed)"
+check "push URL survives set-url" no_push "$(git -C "$project" config remote.origin.pushurl)"
+check "user's push by URL works" pushed "$(git -C "$project" push -q "$(git -C "$project" remote get-url origin)" main >/dev/null 2>&1 && echo pushed || echo failed)"
 second_run=$(bash "$template/setup-project.sh" "$project")
 check "second run copies nothing" yes "$(grep -q 'Copied 0 files. Added 0 lines' <<<"$second_run" && echo yes || echo no)"
 check "second run lists skipped files" yes "$(grep -q 'CLAUDE.md' <<<"$second_run" && echo yes || echo no)"

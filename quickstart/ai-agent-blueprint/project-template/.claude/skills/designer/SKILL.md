@@ -33,6 +33,8 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
    - which dev-toolkit stack templates to copy into the project: ask the user,
    - secrets the app needs and where the USER keeps them (never readable by agents),
    - the test and lint command: put it in `scripts/check.sh` together with the user,
+   - the steps CI needs to run `scripts/check.sh` on Linux: add them to
+     `.github/workflows/checks.yml` together with the user (a hook asks for their yes),
    - how to run it locally.
    Do not set anything up on your own; propose the steps and let the user decide each one.
 4. **Runbook** (`docs/runbook.md`): start it with what the project is and why, the software

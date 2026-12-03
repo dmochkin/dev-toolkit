@@ -1,0 +1,37 @@
+# Runs dev-toolkit's three test suites on Linux for every pull request.
+# The secret scan is not run here: the suites hold fake keys on purpose, to test the scanner.
+# No third-party actions: the code is fetched with plain git, so nothing outside this file runs.
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the code
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet .
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            fetch --quiet --depth=1 "https://github.com/$REPOSITORY" "$COMMIT"
+          git checkout --quiet FETCH_HEAD
+
+      - name: Agent kit hooks
+        run: bash quickstart/ai-agent-blueprint/tests/test-hooks.sh
+
+      - name: Project template
+        run: bash quickstart/ai-agent-blueprint/tests/test-template.sh
+
+      - name: Manager scripts and guard
+        run: bash tests/test-manager.sh

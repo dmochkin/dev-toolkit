@@ -16,7 +16,7 @@ settings_file="$claude_folder/settings.json"
 backup_folder="$claude_folder/backups"
 
 if ! command -v jq >/dev/null; then
-  echo "jq is needed. Install it with: brew install jq" >&2
+  echo "jq is needed. Install it with: brew install jq (macOS) or apt install jq (Linux)" >&2
   exit 1
 fi
 

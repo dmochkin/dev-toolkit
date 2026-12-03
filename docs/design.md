@@ -27,6 +27,9 @@ dev-toolkit/
 ├── README.md
 ├── USER-AGENTS-STARTUP.md
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 ├── .claude/
 │   ├── settings.json
 │   ├── agents/
@@ -63,6 +66,7 @@ dev-toolkit/
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
 | `.gitignore` | Keeps `management/recommendations/`, `management/projects.md`, `management/stack.md` and `management/STOP.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
+| `.github/workflows/tests.yml` | Runs the three test suites on Linux for every pull request. | The kit must run on Linux (UD-09), and a pull request shows whether the tests pass. It uses no third-party actions. |
 | `.claude/skills/manager/` | The manager agent's skill, and `scripts/` with its mechanical jobs. | Claude Code finds a folder's skills under `.claude/skills/`. |
 | `.claude/hooks/manager-guard.sh` | The manager's guard: what it may write and run. | The skill and `manager-opus` load it from their frontmatter, so it runs only while the manager works. |
 | `.claude/agents/manager-opus.md` | The agent the manager hands a hard step to, on Opus, under the same guard. | Claude Code finds a folder's agents under `.claude/agents/`. |
@@ -510,6 +514,36 @@ These kit changes came from this design. All of them are in the kit and covered 
   [Subscription check](#6-subscription-check)).
 - The kit's agents write `.agent/to-manager/status.md` and the daily reviews in
   `.agent/to-manager/daily-reviews/` (see [Project status file](#project-status-file)).
-- The kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks and hard resets
-  while a project is on `main`, because `main` changes only through a pull request the user
-  merges on GitHub.
+- The kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks, reverts, `am`,
+  resets and a `git pull` that is not `--ff-only` while a project is on `main`, or when the
+  command itself switches to `main`. It refuses moving `main` from another branch
+  (`branch -f`, `update-ref`, a fetch into `main`) anywhere. `main` changes only through a
+  pull request the user merges on GitHub, and branch protection is always on (UD-10).
+- The guards are a safety net, not a guarantee: a command can always be spelled in a way no
+  pattern foresees. The guarantees are elsewhere:
+  - `setup-project.sh` sets a push URL that cannot work (`remote.origin.pushurl no_push`),
+    so a push fails however it is spelled. The user pushes by naming the real URL.
+  - The project's `.github/workflows/checks.yml` reruns the secret scan and
+    `scripts/check.sh` on every pull request, so skipping the local hook gains nothing.
+  - `file-guard.sh` compares real paths (links followed, `..` gone), so
+    `~/.claude/../.claude/agent-kit` is still the kit.
+- In a kit project, a change to `scripts/check.sh`, `scripts/scan-secrets.sh`,
+  `scripts/requirement-tests.sh` or `.github/workflows/` needs the user's yes, from both
+  guards, because a weaker check is the one way left to get bad code past CI.
+- `bash-guard.sh` also refuses: `git` and `gh` called by a path, git options with separate
+  values (`--work-tree . push`), aliases, remote and push URL changes, `gh repo`
+  create/fork/edit/delete, `gh gist`, `gh release` changes, writing `gh api` calls, any
+  `core.hooksPath` or `GIT_CONFIG_*` setting, any `.githooks` path, `.env` files with any
+  suffix (but `.example`, `.sample`, `.template`) and globs that match them, recursive greps
+  of the project root or home, reading the environment (`printenv`, a bare `env`), and any
+  writer in a command that names `~/.claude`, the kit or a settings file. It asks before a
+  download is run in the same command, and refuses one run straight in a shell.
+- It allows a commit message that contains `-n`, a search for a key's name
+  (`grep -rn OPENAI_API_KEY src/`; only setting or reading a key's value is refused), and the
+  word `profiles` (only the macOS `profiles` command with a subcommand or flag is refused).
+- The kit runs on macOS and Linux (UD-09): notifications use `osascript` on macOS and
+  `notify-send` on Linux when it is there, and the hooks refuse Linux system commands
+  (`systemctl`, `crontab`, firewalls) and ask before `apt`, `dnf`, `snap` and other
+  installs. Windows is a future improvement.
+- dev-toolkit's `.github/workflows/tests.yml` runs the three test suites on Linux for every
+  pull request.

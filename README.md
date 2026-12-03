@@ -39,7 +39,22 @@ runbook below is the same work done by hand.
 
 Every change to dev-toolkit goes on a branch made from `main`. The user pushes the branch,
 opens a pull request on GitHub, reviews it there and merges it. Nobody pushes to `main`
-directly.
+directly. The "Tests" workflow runs the three test suites on Linux for every pull request;
+run them locally too:
+
+```bash
+bash quickstart/ai-agent-blueprint/tests/test-hooks.sh
+```
+
+```bash
+bash quickstart/ai-agent-blueprint/tests/test-template.sh
+```
+
+```bash
+bash tests/test-manager.sh
+```
+
+The kit runs on macOS and Linux. Windows is a future improvement.
 
 ### Start a new project
 

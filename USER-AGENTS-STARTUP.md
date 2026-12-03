@@ -6,7 +6,8 @@ dev-toolkit folder. `<project>` is the new project's folder name.
 ## Once per machine: install the kit's global part
 
 Adds the kit's guards (hooks and deny rules) to `~/.claude/settings.json`. The user runs this,
-because agents never change Claude settings. It needs `jq`.
+because agents never change Claude settings. It needs `jq`. The kit runs on macOS and Linux;
+Windows is not supported yet (a future improvement).
 
 ```bash
 bash quickstart/ai-agent-blueprint/global/install.sh
@@ -28,6 +29,25 @@ the kit's lines to `.gitignore`, including `.agent/`. If the folder has no git r
 creates one on `main`. In a repository with no commits yet, it commits the kit files as the
 first commit on `main`, so task branches have a base. Then it turns on the pre-commit hook
 (secret scan and `scripts/check.sh`).
+
+It also sets a push URL that cannot work (`remote.origin.pushurl` is `no_push`), so an
+agent's push fails however the command is spelled. You add the real remote and push from
+your own terminal, naming the URL:
+
+```bash
+git -C ~/Developer/<project> remote set-url origin <url>
+```
+
+```bash
+git -C ~/Developer/<project> push "$(git -C ~/Developer/<project> remote get-url origin)" <branch>
+```
+
+`git remote add` refuses once the push URL is set; use `set-url` as above.
+
+The project gets `.github/workflows/checks.yml`, which runs the secret scan and
+`scripts/check.sh` again on every pull request. Add the steps that install the project's
+language and tools to it during design. On GitHub, turn on branch protection for `main` and
+require the "checks" job, so skipping the local hook gains nothing.
 
 ### 2. Copy the rules
 
