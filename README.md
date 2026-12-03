@@ -73,3 +73,4 @@ Add a section to `management/projects.md`, using the fields in
 1. Pick the new versions from the "Latest release" column of `management/stack.md`.
 2. Update the pins in every managed project and in `quickstart/stack-templates/`.
 3. Update the "Version in use" and release date columns of `management/stack.md`.
+4. Decide whether to remove the rows whose "Used by" says "no projects".

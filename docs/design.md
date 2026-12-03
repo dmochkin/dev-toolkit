@@ -83,8 +83,8 @@ and agents read it so they stop re-raising settled points.
 `projects-sample.md` and `stack-sample.md` are their public views: the same layout, filled
 with an example project. The samples change only when the layout changes. If the real files
 are lost, the manager rebuilds them on its next run from the projects themselves (see
-[Internal stack check](#3-internal-stack-check), [Project list](#4-project-list) and
-[Market check](#5-market-check)).
+[Pin check](#3-pin-check), [Project list](#4-project-list) and
+[Release check](#5-release-check)).
 
 ### projects.md
 
@@ -123,6 +123,7 @@ Statuses:
 | waiting for user | Open questions for the user. |
 | waiting for review | Code is ready for the user's review. |
 | done | No work planned. |
+| missing | Set by the manager: the project's folder or status file is gone. |
 
 ### stack.md
 
@@ -218,7 +219,7 @@ it is committed there.
 ```
 
 Outside `.agent/`, the manager reads only the project's `README.md` and its pin files (see
-[Internal stack check](#3-internal-stack-check)), which must stay where their tools expect
+[Pin check](#3-pin-check)), which must stay where their tools expect
 them.
 
 ### Project status file
@@ -264,7 +265,7 @@ work on a project: until then, no project has `.agent/to-manager/`.
   work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the manager's daily run,
-  weekly subscription check and monthly market check). Agents never create or change
+  weekly subscription check and monthly release check). Agents never create or change
   scheduled tasks themselves.
 
 ### Runs
@@ -291,7 +292,8 @@ work on a project: until then, no project has `.agent/to-manager/`.
 
 - One file per run: `management/recommendations/YYYY-MM-DD.md`, one checkbox per item.
 - Built from each project's [daily review point](#daily-review-point) and from the
-  improvement items in each project's retrospectives (`.agent/to-manager/retro.md`).
+  improvement items in each project's retrospectives (`.agent/to-manager/retro.md`), plus
+  the items the [pin check](#3-pin-check) and the [project list](#4-project-list) raise.
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
@@ -319,14 +321,19 @@ work on a project: until then, no project has `.agent/to-manager/`.
   is skipped. The recommendations file says which projects were skipped and why. The next
   run retries, or the user runs it by hand while the project is idle.
 
-### 3. Internal stack check
+### 3. Pin check
 
 Runs with the daily run. Reads each managed project's pinned versions and keeps the
-"Version in use" and "Used by" columns of `management/stack.md` correct. Makes no
-recommendations.
+"Version in use" and "Used by" columns of `management/stack.md` correct.
 
-- A row no project uses any more is not deleted: it becomes a question for the user.
-- A version that is not pinned exactly becomes a question for its project (decision 2).
+- A row no project uses any more says "no projects" in "Used by" and stays. The user decides
+  in a stack migration whether to remove it.
+- A version that is not pinned exactly is a range or a moving tag, for example
+  `python:3.15-slim`, `ruff>=0.17`, `"react": "^18.3.1"` or `postgres:latest`: what runs can
+  change without anyone deciding (decision 2). The pin check adds an item: "Pin <item> in
+  <project> to <exact version>", with the version `stack.md` lists for other projects, or a
+  question if it lists none. The manager never edits project code, so a ticked pin item is
+  passed to the user for the project's agents.
 
 Pin files it reads: `pyproject.toml`, `requirements*.txt`, `Dockerfile` (`FROM` lines),
 `compose.yaml` (`image:` lines) and `package.json`. A new stack adds its pin files to this
@@ -340,14 +347,17 @@ Runs with the daily run.
   folder in `~/Developer` that is not yet listed: one with an `.agent/to-manager/status.md`.
 - Refreshes each project's Summary, Status and Current task from its `README.md` and
   `.agent/to-manager/status.md`.
+- A listed project whose folder or status file is gone gets the status `missing` and an item:
+  "Remove <project> from the project list?". Until the user ticks it, the project stays
+  listed and is skipped by collect and distribute. A tick deletes its section.
 - Makes no recommendations.
 
-### 5. Market check
+### 5. Release check
 
 Runs monthly, on the 1st. Uses web search, unless Anthropic's docs or the user say it is
 outside the subscription. Searches the internet for new versions and writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
-plus any empty "Release date of the version in use", and the line `Last market check:
+plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. If a month's
 check was missed, the next recommendations file flags it, so the user can run it by hand.
 

@@ -1,6 +1,6 @@
 ---
 name: manager
-description: Keeps dev-toolkit and the managed projects in ~/Developer in sync - recommendations, rule distribution, stack and project lists, the monthly market check and the weekly subscription check. Use only when the user starts it, or from a scheduled task the user set up, with "daily", "weekly" or "monthly".
+description: Keeps dev-toolkit and the managed projects in ~/Developer in sync - recommendations, rule distribution, stack and project lists, the monthly release check and the weekly subscription check. Use only when the user starts it, or from a scheduled task the user set up, with "daily", "weekly" or "monthly".
 ---
 
 # Manager
@@ -76,6 +76,9 @@ How to apply a ticked item:
   `quickstart/stack-templates/<stack>/`, and list it in the "Stack templates" table of both
   `management/stack.md` and `management/stack-sample.md`.
 - **Kit item:** do not apply it. Move it to the "For the user" section of today's file.
+- **Pin item:** do not apply it: you never edit project code. Move it to "For the user" as
+  "Pass to <project>'s agents: pin <item> to <exact version>".
+- **Remove a missing project:** delete its section from `management/projects.md`.
 
 Commit the applied items on today's branch, one commit per item, with a message that names
 the item and the recommendations file it came from.
@@ -88,10 +91,11 @@ the item and the recommendations file it came from.
    section layout in `management/projects-sample.md`.
 3. For every listed project, refresh Summary (one or two lines from its `README.md`), Status
    and Current task (from `.agent/to-manager/status.md`).
-4. If a listed project's folder or status file is gone, do not remove it: add a question for
-   the user.
+4. If a listed project's folder or status file is gone, set its Status to `missing` and add
+   an item: "Remove <project> from the project list?". Until the user ticks it, the project
+   stays listed and is skipped by collect and distribute (2.4, 2.5).
 
-### 2.3 Internal stack check
+### 2.3 Pin check
 
 For every managed project, read its pin files:
 
@@ -104,18 +108,20 @@ Update `management/stack.md`, "Versions" table:
 
 - One row per item and exact version in use. Two versions of one item are two rows.
 - Set "Version in use" and "Used by". Leave "Released" empty on a new row: the monthly
-  market check fills it, so the daily run needs no web search.
-- A row no project uses any more: list it under "For the user" as a question. Do not delete
-  it.
-- Do not touch "Latest release" or its date (section 4 owns them), and write no
-  recommendations about versions.
+  release check fills it, so the daily run needs no web search.
+- A row no project uses any more: write "no projects" in "Used by" and keep the row. The
+  user decides in a stack migration whether to remove it.
+- Do not touch "Latest release" or its date (section 4 owns them).
 
-A version that is not pinned exactly (`3.15`, `latest`, `^1.2`) goes into today's file as a
-question for the project: decision 2 asks for exact pins.
+A version that is not pinned exactly is a range or a moving tag, so what runs can change
+without anyone deciding (decision 2). Examples: `python:3.15-slim`, `ruff>=0.17`,
+`ruff~=0.17`, `"react": "^18.3.1"`, `postgres:latest`. For each one, add an item:
+"Pin <item> in <project> to <exact version>", using the version `management/stack.md`
+already lists for other projects. If it lists none, the item asks the user which version.
 
 ### 2.4 Collect
 
-From every managed project, read:
+From every managed project except `missing` ones, read:
 
 - the daily review files in `.agent/to-manager/daily-reviews/` that no earlier
   recommendations file names;
@@ -135,7 +141,7 @@ For each proposal:
 
 For every managed project:
 
-1. If its status is `building` or `paused`, skip it. List it under "Skipped distribution",
+1. If its status is `missing`, skip it. If its status is `building` or `paused`, skip it. List it under "Skipped distribution",
    with the status, and move on. The next run retries.
 2. Otherwise, merge `rules/coding-style.md` and `rules/user-decisions.md` into its
    `.agent/rules/` copies. A rule is one numbered item, matched by exact wording, never by
@@ -167,7 +173,7 @@ If anything has moved outside the subscription:
 2. Make it the first item of today's file.
 3. Send the notification at once (section 6), then stop the run.
 
-## 4. Monthly run: market check
+## 4. Monthly run: release check
 
 Run on the 1st of the month. Use web search, unless Anthropic's docs or the user say it is
 outside the subscription.
@@ -176,9 +182,9 @@ For each item in `management/stack.md`, find the latest stable release and its o
 release date, from the project's own release page. Write only the "Latest release" column and
 its "Released" date, plus any empty "Released" date of a version in use. Never remove rows,
 and never edit any other column or text. Then set the
-line `Last market check: YYYY-MM-DD` under the "Versions" heading.
+line `Last release check: YYYY-MM-DD` under the "Versions" heading.
 
-On a daily run, if `Last market check` is from before the 1st of the current month, flag it
+On a daily run, if `Last release check` is from before the 1st of the current month, flag it
 first under "For the user", so the user can run `manager monthly` by hand.
 
 ## 5. End of every run
@@ -212,7 +218,7 @@ Usage at start: 5-hour 12%, weekly 30%.
 <only when the subscription check failed: what changed, quote, URL>
 
 ## For the user
-- Questions, kit items, a missed market check, project problems.
+- Questions, kit items, a missed release check, project problems.
 
 ## Items
 - [ ] <what to change, in which file> (from <project>, <source file>)

@@ -6,7 +6,7 @@ user's own projects. The real file has the same layout. See
 
 ## Versions
 
-Last market check: 2026-12-01
+Last release check: 2026-12-01
 
 | Item | Version in use | Released | Latest release | Released | Used by |
 | --- | --- | --- | --- | --- | --- |
