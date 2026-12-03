@@ -35,4 +35,20 @@ case "$tool_name" in
     esac ;;
 esac
 
+# --- Kit projects: the distributed rules are written only by the dev-toolkit manager,
+# which works from its own session in dev-toolkit (not a kit project).
+case "$file_path" in
+  /*) absolute_path="$file_path" ;;
+  *) absolute_path="${CLAUDE_PROJECT_DIR:-$(pwd)}/$file_path" ;;
+esac
+if project_uses_agent_kit; then
+  case "$tool_name" in
+    Write|Edit|MultiEdit|NotebookEdit)
+      case "$absolute_path" in
+        */.agent/rules/*|*/.agent/rules)
+          deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it. To change a rule, propose it in the daily review." ;;
+      esac ;;
+  esac
+fi
+
 exit 0

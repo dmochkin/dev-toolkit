@@ -122,6 +122,15 @@ for allowed in 'git commit -m "x"' "git merge main" "git rebase main"; do
   check "task branch, allow: $allowed" allow "$(decision_of bash-guard.sh "$(bash_call "$allowed")" "$branch_repo")"
 done
 
+echo "== bash guard on the distributed rules"
+for denied in "echo x >> .agent/rules/coding-style.md" "sed -i '' s/a/b/ .agent/rules/user-decisions.md" \
+              "rm -r .agent/rules" "cd .agent/rules && rm coding-style.md" "cp /tmp/x.md \"$project/.agent/rules/coding-style.md\""; do
+  check "kit project, deny: $denied" deny "$(decision_of bash-guard.sh "$(bash_call "$denied")")"
+done
+check "kit project, allow: cat .agent/rules/coding-style.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .agent/rules/coding-style.md")")"
+check "manager session, allow: copy rules into a project" allow \
+  "$(decision_of bash-guard.sh "$(bash_call "cp rules/coding-style.md ~/Developer/app/.agent/rules/")" "$plain_project")"
+
 for install in "brew install jq" "npm install" "pip install requests" "npx eslint ." "cd web && pnpm add react"; do
   check "ask: $install" ask "$(decision_of bash-guard.sh "$(bash_call "$install")")"
 done
@@ -137,6 +146,11 @@ check "write project settings" deny "$(decision_of file-guard.sh "$(file_call Ed
 check "read settings" allow "$(decision_of file-guard.sh "$(file_call Read "$test_home/.claude/settings.json")")"
 check "write git hook" deny "$(decision_of file-guard.sh "$(file_call Edit "$project/.githooks/pre-commit")")"
 check "write source file" allow "$(decision_of file-guard.sh "$(file_call Write "$project/src/app.js")")"
+check "kit project: write distributed rules" deny "$(decision_of file-guard.sh "$(file_call Edit "$project/.agent/rules/coding-style.md")")"
+check "kit project: write distributed rules, relative" deny "$(decision_of file-guard.sh "$(file_call Write ".agent/rules/user-decisions.md")")"
+check "kit project: read distributed rules" allow "$(decision_of file-guard.sh "$(file_call Read "$project/.agent/rules/coding-style.md")")"
+check "kit project: write plan" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/plans/next.md")")"
+check "manager session: write a project's rules" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/rules/coding-style.md")" "$plain_project")"
 
 echo "== usage recorder"
 usage_answer='{"plan":{"status":"ok","plan":"Pro","windows":[

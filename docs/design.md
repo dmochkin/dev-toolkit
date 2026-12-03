@@ -14,7 +14,7 @@ and files that describe the user's own projects are git-ignored (see
 
 The user owns the pipeline. Every change to dev-toolkit needs the user's approval; a change
 without it is not valid. The one exception is factual updates, which the manager agent makes
-without approval: the factual columns of `management/stack.md`, the "Re-proposed" count in
+without approval: the factual columns of `management/stack.md`, the "Re-proposals" table in
 `management/discarded-rules.md`, and adding projects to and refreshing
 `management/projects.md` (see [Manager agent](#manager-agent)).
 
@@ -67,6 +67,11 @@ dev-toolkit starts with no managed projects. A project counts only once the agen
 loaded into it. Earlier project states are ignored.
 
 ## rules/
+
+Every rule and decision has a stable id: `CS-07` in `coding-style.md`, `UD-02` in
+`user-decisions.md`. An id never changes and is never reused. A changed rule keeps its id;
+a removed rule's id is retired for good; a new rule takes the next free id, which each file
+states at its top. Everyone cites rules by id: reviewers, the manager, the discarded list.
 
 ### coding-style.md
 
@@ -149,30 +154,38 @@ Statuses:
 
 ### discarded-rules.md
 
-Rules the user removed from or replaced in `coding-style.md` or `user-decisions.md`. When a
-rule changes, its old wording goes on this list. It starts empty.
+Rules the user changed in or removed from `coding-style.md` or `user-decisions.md`, keyed by
+id. It starts empty. Two tables:
 
-It is a table with one row per change:
+**Discarded**, one row per change:
 
 | Column | Holds |
 | --- | --- |
-| Date and time | When the rule was removed or replaced. |
+| Id | The rule's id, such as `CS-07`. |
+| Date and time | When the rule was changed or removed. |
 | File | `coding-style.md` or `user-decisions.md`. |
 | Old wording | The rule as it was. |
-| New wording | The rule that replaced it, or "deleted". |
-| Re-proposed | How many times projects have proposed the old wording again. Starts at 0. |
+| New wording | The rule's new text, or "deleted". |
 
-Only the manager uses it, so it stays in dev-toolkit and is not distributed. Projects get
-its effect instead (see [Distribute](#2-distribute)):
+**Re-proposals**, one row per id, project and source date (the date of the daily review or
+retro that proposed it). It is a set, not a counter, so a rerun, or a night when a project
+is skipped, adds nothing. How often a rule came back is the number of its rows.
 
-- When distributing, the manager removes any discarded rule from a project's copy.
-- When collecting, the manager checks local additions and daily review items against the
-  list, so a discarded rule is never offered back to the user (no load/unload cycle).
-  Project agents don't need to know the list.
-- Each time a project proposes a discarded rule again, the manager adds 1 to that rule's
-  "Re-proposed" count. Every recommendations file lists the re-proposed rules of that run,
-  with the project and the running count, for information only, not as items to tick.
-  Repeats cost tokens, and a rule that keeps coming back may have been discarded wrongly.
+The master always wins. While an id is in the master, the master's text is the rule and the
+"Discarded" rows are only its history; a rule that goes from A to B and back to A is simply
+the master's current text, with both old wordings in the history.
+
+Only the manager uses the file, so it stays in dev-toolkit and is not distributed:
+
+- Projects get a plain copy of the master, so a discarded rule cannot survive in a project.
+- When collecting, the manager compares daily review and retro items with the discarded
+  rules by meaning, not wording, so a reworded proposal is caught too and a discarded rule
+  is never offered back to the user (no load/unload cycle). Project agents don't need to
+  know the list.
+- Each time a project proposes a discarded rule again, the manager adds a "Re-proposals"
+  row. Every recommendations file lists that run's re-proposed rules, with the project and
+  the number of rows, for information only, not as items to tick. Repeats cost tokens, and
+  a rule that keeps coming back may have been discarded wrongly.
 
 ### recommendations/
 
@@ -258,7 +271,7 @@ until the user approves it.
 - Follows the same budget rule as every other agent: zero spend beyond the base subscription,
   which is already paid for. No extra usage, credits, paid APIs or paid tools. If a job
   would cost money, the manager stops and flags it in the recommendations. See
-  decision 1, "Budget: zero spend", in `rules/user-decisions.md`.
+  UD-01, "Budget: zero spend", in `rules/user-decisions.md`.
 - Runs on its own once a day, between 11pm and 5am, or when the user starts it.
 - The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
   Each scheduled task the user sets up passes one of them.
@@ -320,16 +333,10 @@ until the user approves it.
   `.agent/` is git-ignored in the projects, so the copies are not committed there.
 - Targets: every project in `management/projects.md`. Later: an active / backlog / inactive
   pipeline, as one more field in `projects.md`.
-- One rule is one numbered item in `coding-style.md` (numbered within its section) or one
-  numbered decision in `user-decisions.md`. The numbers give the order only and move up
-  when a rule is removed, so the merge matches rules by their exact wording, never by
-  number. `management/discarded-rules.md` records wording too.
-- dev-toolkit is always the master of the rules. Collect and distribute happen at different
-  times, so distribution of `coding-style.md` and `user-decisions.md` works like a git merge:
-  - A rule in the master and not in the project copy is added to the copy.
-  - A rule in `management/discarded-rules.md` is removed from the project copy.
-  - A rule only in the project copy, and not discarded, is a local addition not yet
-    collected. It is kept, and offered in the next recommendations.
+- dev-toolkit is always the master of the rules. Distribution is a plain overwrite, never a
+  merge: a project's copy is the master's file, byte for byte. Projects have no local
+  additions: the kit's guards refuse project agents' writes to `.agent/rules/`, and a rule a
+  project wants goes through its daily review instead.
 - A project with status `building` or `paused` may be working at night, so distribution to it
   is skipped. The recommendations file says which projects were skipped and why. The next
   run retries, or the user runs it by hand while the project is idle.
@@ -343,7 +350,7 @@ Runs with the daily run. Reads each managed project's pinned versions and keeps 
   in a stack migration whether to remove it.
 - A version that is not pinned exactly is a range or a moving tag, for example
   `python:3.15-slim`, `ruff>=0.17`, `"react": "^18.3.1"` or `postgres:latest`: what runs can
-  change without anyone deciding (decision 2). The pin check adds an item: "Pin <item> in
+  change without anyone deciding (UD-02). The pin check adds an item: "Pin <item> in
   <project> to <exact version>", with the version `stack.md` lists for other projects, or a
   question if it lists none. The manager never edits project code, so a ticked pin item is
   passed to the user for the project's agents.

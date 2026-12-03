@@ -11,7 +11,7 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
 
 ## 0. Rules that apply to every run
 
-- **Budget: zero spend.** Decision 1 in `rules/user-decisions.md` overrides everything. If a
+- **Budget: zero spend.** UD-01 in `rules/user-decisions.md` overrides everything. If a
   step would cost money beyond the subscription, stop and flag it.
 - **Reach.** Read and write only inside `~/Developer`.
   - In a project, read only `README.md`, the pin files (section 2.3) and
@@ -20,9 +20,9 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
     Never change `quickstart/ai-agent-blueprint/` (the kit): kit changes are items for the
     user.
 - **Approval.** Change `rules/`, `quickstart/stack-templates/`,
-  `management/discarded-rules.md` (except its "Re-proposed" count) and
+  the "Discarded" table of `management/discarded-rules.md` and
   `management/stack-sample.md` only for an item the user has ticked. Factual updates need no
-  approval: the "Re-proposed" count, `management/projects.md` and the factual columns of
+  approval: the "Re-proposals" table, `management/projects.md` and the factual columns of
   `management/stack.md`.
 - **Never** push, merge, commit on `main`, create scheduled tasks, read secrets, or use a
   model that needs usage credits. Never assume: anything unclear becomes a question under
@@ -89,10 +89,15 @@ of every kind. For each question:
 How to apply a ticked item:
 
 - **New rule or decision:** add it at the end of its section in `rules/coding-style.md`, or
-  at the end of `rules/user-decisions.md`. For `coding-style.md`, add a changelog line.
-- **Changed or removed rule or decision:** edit it, renumber what follows so there are no
-  gaps, and add a row to `management/discarded-rules.md`: date and time, file, old wording,
-  new wording or "deleted", and a Re-proposed count of 0.
+  at the end of `rules/user-decisions.md`, with the file's "Next free id", and raise that
+  line by one. For `coding-style.md`, add a changelog line.
+- **Changed rule or decision:** edit its text; it keeps its id. Add a row to the "Discarded"
+  table of `management/discarded-rules.md`: id, date and time, file, old wording, new
+  wording.
+- **Removed rule or decision:** delete it. Its id is retired: never give it to another rule.
+  Add a "Discarded" row with "deleted" as the new wording.
+- Ids never move: nothing is renumbered. For `coding-style.md`, every change gets a
+  changelog line.
 - **New stack template:** copy the file from the project into
   `quickstart/stack-templates/<stack>/`, and list it in the "Stack templates" table of both
   `management/stack.md` and `management/stack-sample.md`.
@@ -135,7 +140,7 @@ Update `management/stack.md`, "Versions" table:
 - Do not touch "Latest release" or its date (the release check, 3.2, owns them).
 
 A version that is not pinned exactly is a range or a moving tag, so what runs can change
-without anyone deciding (decision 2). Examples: `python:3.15-slim`, `ruff>=0.17`,
+without anyone deciding (UD-02). Examples: `python:3.15-slim`, `ruff>=0.17`,
 `ruff~=0.17`, `"react": "^18.3.1"`, `postgres:latest`. For each one, add an item:
 "Pin <item> in <project> to <exact version>", using the version `management/stack.md`
 already lists for other projects. If it lists none, the item asks the user which version.
@@ -147,16 +152,22 @@ From every managed project except `missing` ones, read:
 - the daily review files in `.agent/to-manager/daily-reviews/` that no earlier
   recommendations file names;
 - the improvement items in `.agent/to-manager/retro.md` that no earlier recommendations file
-  names;
-- `.agent/rules/coding-style.md` and `.agent/rules/user-decisions.md`, for local additions:
-  rules that are not in the master and not in `management/discarded-rules.md`.
+  names.
+
+Never read a project's `.agent/rules/`: it is a plain copy of the master, and project agents
+cannot write it (a hook refuses), so it holds nothing to collect.
 
 For each proposal:
 
-- **Matches a rule in `management/discarded-rules.md`** (same wording): do not offer it. Add 1
-  to that rule's "Re-proposed" count, and list it under "Re-proposed discarded rules".
+- **Says the same as a rule in the master** (by meaning, not wording): do not offer it. The
+  master always wins.
+- **Says the same as a discarded rule** (an id in the "Discarded" table that is not in the
+  master): do not offer it. Add a row to the "Re-proposals" table, with the id, the project
+  and the date of the source file, unless that exact row is there already. List it under
+  "Re-proposed discarded rules".
 - **Already offered and struck through in an earlier file:** do not offer it.
-- **Otherwise:** add it as an item, with the project and the source file.
+- **Otherwise:** add it as an item, with the project and the source file. A change to a
+  rule names the rule by its id.
 
 ### 2.5 Distribute
 
@@ -164,14 +175,9 @@ For every managed project:
 
 1. If its status is `missing`, `building` or `paused`, skip it. List it under "Skipped
    distribution", with the status, and move on. The next run retries.
-2. Otherwise, merge `rules/coding-style.md` and `rules/user-decisions.md` into its
-   `.agent/rules/` copies. A rule is one numbered item, matched by exact wording, never by
-   number:
-   - in the master, not in the copy: add it;
-   - in `management/discarded-rules.md`: remove it from the copy;
-   - only in the copy, not discarded: keep it (2.4 offered it).
-   The copy follows the master's order and numbering, with local additions at the end of
-   their section.
+2. Otherwise, copy `rules/coding-style.md` and `rules/user-decisions.md` over its
+   `.agent/rules/` copies. A plain overwrite, never a merge: the master always wins, and a
+   project has no local additions.
 
 ## 3. Weekly run
 
@@ -299,7 +305,8 @@ Usage at start: 5-hour 12%, weekly 30%.
 - [ ] Remove <project> from the project list?
 
 ## Re-proposed discarded rules
-- "<old wording>" from <project>: re-proposed 3 times in all.
+- CS-07, "<old wording>", from <project>: proposed again 3 times in all (rows in the
+  "Re-proposals" table).
 
 ## Skipped distribution
 - <project>: status building.

@@ -45,25 +45,26 @@ directly.
 
 Follow `USER-AGENTS-STARTUP.md`.
 
+Every rule has a stable id (`CS-07`, `UD-02`). Ids never change and are never reused.
+
 ### Change or remove a rule
 
-1. Edit the rule in `rules/coding-style.md` or `rules/user-decisions.md`.
-2. Add a row to `management/discarded-rules.md`: date and time, file, old wording, the new
-   wording or "deleted", and a Re-proposed count of 0.
+1. Edit the rule in `rules/coding-style.md` or `rules/user-decisions.md`. A changed rule
+   keeps its id. A removed rule's id is retired: no other rule ever gets it.
+2. Add a row to the "Discarded" table of `management/discarded-rules.md`: id, date and time,
+   file, old wording, and the new wording or "deleted".
 3. For `coding-style.md`, add a line to its changelog.
 
 ### Add a rule
 
-Add it to `rules/coding-style.md` (with a changelog line) or `rules/user-decisions.md`
-(with its reason and source).
+Add it at the end of its section in `rules/coding-style.md` (with a changelog line) or at the
+end of `rules/user-decisions.md` (with its reason and source). Give it the file's "Next free
+id" and raise that line by one.
 
 ### Copy the rules into a project
 
-Copy every file in `rules/` into the project's `.agent/rules/` folder.
-
-- Remove any rule from the copy that is in `management/discarded-rules.md`.
-- Keep any rule that exists only in the project copy and is not discarded. It is a local
-  addition: decide whether to add it to dev-toolkit.
+Copy every file in `rules/` over the project's `.agent/rules/` copies. A plain overwrite:
+the master always wins, and projects keep no local additions.
 
 ### Add a project
 

@@ -20,6 +20,19 @@ command_matches() {
   grep -Eq -- "$1" <<<"$command_text"
 }
 
+# Succeeds when the command writes to, moves or deletes a path that matches the pattern.
+# Naming the path alone is fine: reading it is allowed.
+# A writer also counts after a quote, so "bash -c 'rm ...'" is caught.
+starts_writer='(^|[;&|({`"'"'"']|\$\(|[[:space:]])'
+writer_commands='cp|mv|rm|ln|chmod|truncate|install|rsync|sed[[:space:]]+-i|perl[[:space:]]+-pi'
+command_writes_to() {
+  local path_pattern="$1"
+  command_matches "(>|${starts_writer}tee([[:space:]]+-[^[:space:]]+)*)[[:space:]]*[^[:space:]]*${path_pattern}" \
+    || command_matches "${starts_writer}(${writer_commands})([[:space:]][^;&|]*)?${path_pattern}" \
+    || { command_matches "${starts_writer}cd([[:space:]][^;&|]*)?${path_pattern}" \
+         && command_matches "(>|${starts_writer}(tee|${writer_commands})[[:space:]])"; }
+}
+
 # --- Publishing: the user pushes and handles pull requests themself.
 # Allows git options before the subcommand, like "git -C app push".
 git_options='([[:space:]]+(-C|-c)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*'
@@ -78,14 +91,13 @@ fi
 # A command is refused when it writes to one of these paths, not merely for naming one:
 # the manager's notification names the kit and may carry a ">" in its message.
 protected_path='\.claude/(settings(\.local)?\.json|agent-kit)'
-# Also after a quote, so "bash -c 'rm ...'" is caught.
-starts_writer='(^|[;&|({`"'"'"']|\$\(|[[:space:]])'
-writer_commands='cp|mv|rm|ln|chmod|truncate|install|rsync|sed[[:space:]]+-i|perl[[:space:]]+-pi'
-if command_matches "(>|${starts_writer}tee([[:space:]]+-[^[:space:]]+)*)[[:space:]]*[^[:space:]]*${protected_path}" \
-   || command_matches "${starts_writer}(${writer_commands})[[:space:]][^;&|]*${protected_path}" \
-   || { command_matches "${starts_writer}cd[[:space:]]+[^;&|]*${protected_path}" \
-        && command_matches "(>|${starts_writer}(tee|${writer_commands})[[:space:]])"; }; then
+if command_writes_to "$protected_path"; then
   deny_tool_call "Agent kit: changing Claude settings or the agent kit from a command is not allowed. The user runs the kit's install.sh."
+fi
+
+# --- Kit projects: the distributed rules are written only by the dev-toolkit manager.
+if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rules(/|[[:space:]\"';&|)]|\$)"; then
+  deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it. To change a rule, propose it in the daily review."
 fi
 
 # --- Running code straight from the internet.

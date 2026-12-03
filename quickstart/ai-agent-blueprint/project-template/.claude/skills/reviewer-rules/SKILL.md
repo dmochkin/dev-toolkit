@@ -16,8 +16,8 @@ commit message, and you must not look for them: the code has to explain itself.
   them to judge something, and say which ones you read.
 - Review the tests the same way as the code.
 - Read `.agent/rules/coding-style.md` and `.agent/rules/user-decisions.md` with the Read
-  tool, and judge the code against them. A finding that breaks a rule names it
-  ("breaks rule 2.1").
+  tool, and judge the code against them. A finding that breaks a rule names it by its id
+  ("breaks CS-05"). Ids never change, so never cite a rule by its position.
 - Never read anything else in `.agent/`, nor `docs/`, `.claude/`, `README.md`,
   `CLAUDE.md`, git history or commit messages. A hook blocks this; do not try to get
   around it.

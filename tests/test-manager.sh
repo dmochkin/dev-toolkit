@@ -42,6 +42,27 @@ check "3.1 notifies after the file" yes "$([ -n "$notify_step" ] && [ "$notify_s
 check "3.1 writes STOP.md after the notification" yes "$([ -n "$stop_step" ] && [ "$stop_step" -gt "$notify_step" ] && echo yes)"
 check "STOP.md is git-ignored" yes "$(git -C "$repo" check-ignore -q management/STOP.md && echo yes || echo no)"
 
+echo "== rules: stable ids"
+# Prints the ids a rules file gives its rules ("- CS-05:" items, "## UD-02." headings).
+ids_in() { grep -oE '^(- [A-Z]{2}-[0-9]+:|## [A-Z]{2}-[0-9]+\.)' "$1" | grep -oE '[A-Z]{2}-[0-9]+'; }
+next_free_number() { grep -oE '^Next free id: [A-Z]{2}-[0-9]+' "$1" | grep -oE '[0-9]+$' | sed 's/^0*//'; }
+discarded="$repo/management/discarded-rules.md"
+for rules_file in "$repo/rules/coding-style.md" "$repo/rules/user-decisions.md"; do
+  name=$(basename "$rules_file")
+  ids=$(ids_in "$rules_file")
+  check "$name: every rule has an id" yes "$([ -n "$ids" ] && echo yes || echo no)"
+  check "$name: no id used twice" "" "$(sort <<<"$ids" | uniq -d)"
+  highest=$(grep -oE '[0-9]+$' <<<"$ids" | sed 's/^0*//' | sort -n | tail -n 1)
+  check "$name: next free id is above every id" yes "$([ "$(next_free_number "$rules_file")" -gt "$highest" ] && echo yes || echo no)"
+  deleted_ids=$(awk -F'|' -v file="$name" '$4 ~ file && $6 ~ /deleted/ { gsub(/ /, "", $2); print $2 }' "$discarded")
+  reused=$(comm -12 <(sort <<<"$deleted_ids") <(sort <<<"$ids"))
+  check "$name: no deleted id is reused" "" "$reused"
+done
+check "discarded list is keyed by id" yes "$(grep -q '^| Id | Date and time | File | Old wording | New wording |' "$discarded" && echo yes || echo no)"
+check "re-proposals are a set of rows" yes "$(grep -q '^| Id | Project | Source date |' "$discarded" && echo yes || echo no)"
+check "skill distributes by plain overwrite" yes "$(skill_section 2.5 | grep -q 'A plain overwrite, never a merge' && echo yes || echo no)"
+check "skill no longer collects local additions" no "$(grep -qi 'local additions:' "$skill" && echo yes || echo no)"
+
 echo
 echo "Passed: $passed  Failed: $failed"
 [ "$failed" -eq 0 ]

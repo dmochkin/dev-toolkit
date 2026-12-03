@@ -15,7 +15,9 @@ except the reviewer (it works without this file on purpose).
 - If blocked: continue other work that does not depend on the answer. If nothing can
   continue: FULL STOP, list the open questions, and wait.
 - The rules in `.agent/rules/` (`coding-style.md`, `user-decisions.md`) are settled.
-  Follow them, and do not re-raise them. To change one, propose it in the daily review.
+  Follow them, and do not re-raise them. Cite a rule by its id (`CS-05`, `UD-02`). Never
+  edit `.agent/rules/`: the manager overwrites it with dev-toolkit's copy, and a hook refuses
+  your writes. To change a rule, propose it in the daily review.
 
 ## Never
 - Never push, and never create, approve or merge pull requests. The user does that.
