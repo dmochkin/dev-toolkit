@@ -6,6 +6,8 @@ user's own projects. The real file has the same layout. See
 
 ## Versions
 
+Last market check: 2026-12-01
+
 | Item | Version in use | Released | Latest release | Released | Used by |
 | --- | --- | --- | --- | --- | --- |
 | Python | 3.15.2 | 2026-10-25 | 3.15.2 | 2026-10-25 | example-app |

@@ -15,7 +15,8 @@ A private repo, likely to go public later; it never holds secrets.
 | `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
-| `docs/design.md` | How dev-toolkit works, including the planned manager agent. |
+| `.claude/skills/manager/` | Run the manager agent (written, not run yet). |
+| `docs/design.md` | How dev-toolkit works, including the manager agent. |
 
 ## How it is used
 
@@ -29,8 +30,9 @@ A private repo, likely to go public later; it never holds secrets.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
   that approval is not valid.
 
-The manager agent, which will keep projects and dev-toolkit in sync, is designed in
-`docs/design.md` but not built yet. Until it is, the runbook below is done by hand.
+The manager agent, which will keep projects and dev-toolkit in sync, is written as a skill
+but not run yet: it needs kit changes listed in `docs/design.md` first. Until then, the
+runbook below is done by hand.
 
 ## Runbook
 

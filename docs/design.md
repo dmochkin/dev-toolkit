@@ -27,6 +27,10 @@ dev-toolkit/
 ├── README.md
 ├── USER-AGENTS-STARTUP.md
 ├── .gitignore
+├── .claude/
+│   └── skills/
+│       └── manager/
+│           └── SKILL.md
 ├── docs/
 │   └── design.md
 ├── rules/
@@ -51,6 +55,7 @@ dev-toolkit/
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
 | `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit may go public. |
+| `.claude/skills/manager/` | The manager agent's skill. | Claude Code finds a folder's skills under `.claude/skills/`. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
 | `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. The manager's own files go here once it is designed. |
@@ -238,7 +243,8 @@ until the user approves it.
 
 ## Manager agent
 
-Not built yet.
+Written as a skill, not run yet. It needs the kit changes under [Open](#open) before it can
+work on a project: until then, no project has `.agent/to-manager/`.
 
 - A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
   folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
@@ -252,6 +258,10 @@ Not built yet.
   would cost money, the manager stops and flags it in the recommendations. See
   decision 1, "Budget: zero spend", in `rules/user-decisions.md`.
 - Runs on its own once a day, between 11pm and 5am, or when the user starts it.
+- The run kind comes from the prompt: `daily` (jobs 1 to 4), `weekly` (job 6) or `monthly`
+  (job 5). Each scheduled task the user sets up passes one of them.
+- Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
+  work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the manager's daily run,
   weekly subscription check and monthly market check). Agents never create or change
@@ -315,6 +325,9 @@ Runs with the daily run. Reads each managed project's pinned versions and keeps 
 "Version in use" and "Used by" columns of `management/stack.md` correct. Makes no
 recommendations.
 
+- A row no project uses any more is not deleted: it becomes a question for the user.
+- A version that is not pinned exactly becomes a question for its project (decision 2).
+
 Pin files it reads: `pyproject.toml`, `requirements*.txt`, `Dockerfile` (`FROM` lines),
 `compose.yaml` (`image:` lines) and `package.json`. A new stack adds its pin files to this
 list.
@@ -333,9 +346,10 @@ Runs with the daily run.
 
 Runs monthly, on the 1st. Uses web search, unless Anthropic's docs or the user say it is
 outside the subscription. Searches the internet for new versions and writes only the
-"Latest release" and "Release date of the latest release" columns of `management/stack.md`. It
-never removes rows and never edits any other column or text. If a month's check was missed,
-the next recommendations file flags it, so the user can run it by hand.
+"Latest release" and "Release date of the latest release" columns of `management/stack.md`,
+plus any empty "Release date of the version in use", and the line `Last market check:
+YYYY-MM-DD`. It never removes rows and never edits any other column or text. If a month's
+check was missed, the next recommendations file flags it, so the user can run it by hand.
 
 ### 6. Subscription check
 
