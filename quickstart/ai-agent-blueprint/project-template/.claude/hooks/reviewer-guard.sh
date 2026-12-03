@@ -30,7 +30,10 @@ relative_path() {
 
 is_forbidden_path() {
   case "$(relative_path "$1")" in
-    .agent/rules/*)
+    # ".." could climb out of an allowed folder, for example src/../docs/design.md.
+    ..|../*|*/..|*/../*)
+      return 0 ;;
+    .agent/rules|.agent/rules/*)
       return 1 ;;
     docs|docs/*|.agent|.agent/*|.claude|.claude/*|.git|.git/*|README*|CLAUDE.md|*/CLAUDE.md|*/README*)
       return 0 ;;

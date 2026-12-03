@@ -75,8 +75,16 @@ fi
 
 # --- The agent kit and Claude settings: agents must not weaken their own guards.
 # Reading is fine; changing, moving or deleting is not. The user runs install.sh.
-if command_matches '\.claude/(settings(\.local)?\.json|agent-kit)' \
-   && command_matches '(>|tee|(^|[[:space:]])(cp|mv|rm|ln|chmod|truncate|sed[[:space:]]+-i|perl[[:space:]]+-pi)[[:space:]])'; then
+# A command is refused when it writes to one of these paths, not merely for naming one:
+# the manager's notification names the kit and may carry a ">" in its message.
+protected_path='\.claude/(settings(\.local)?\.json|agent-kit)'
+# Also after a quote, so "bash -c 'rm ...'" is caught.
+starts_writer='(^|[;&|({`"'"'"']|\$\(|[[:space:]])'
+writer_commands='cp|mv|rm|ln|chmod|truncate|install|rsync|sed[[:space:]]+-i|perl[[:space:]]+-pi'
+if command_matches "(>|${starts_writer}tee([[:space:]]+-[^[:space:]]+)*)[[:space:]]*[^[:space:]]*${protected_path}" \
+   || command_matches "${starts_writer}(${writer_commands})[[:space:]][^;&|]*${protected_path}" \
+   || { command_matches "${starts_writer}cd[[:space:]]+[^;&|]*${protected_path}" \
+        && command_matches "(>|${starts_writer}(tee|${writer_commands})[[:space:]])"; }; then
   deny_tool_call "Agent kit: changing Claude settings or the agent kit from a command is not allowed. The user runs the kit's install.sh."
 fi
 
