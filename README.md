@@ -1,7 +1,8 @@
 # dev-toolkit
 
 The master of the shared rules, stack and agent kit for every project in `~/Developer`.
-A private repo, likely to go public later; it never holds secrets.
+A public repo: it never holds secrets, and the files that describe the user's own projects
+are git-ignored.
 
 ## What is in it
 

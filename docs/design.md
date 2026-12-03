@@ -6,9 +6,10 @@ described below do not exist yet. Each section says what exists today.
 ## Purpose
 
 dev-toolkit is the master of the shared rules, stack and agent kit for every project in
-`~/Developer`. It is a private git repo; the user pushes it. It will likely go public later,
-as a portfolio item, so it never holds secrets, and files that describe the user's own
-projects are git-ignored (see [management/](#management)).
+`~/Developer`. It is a public git repo and a portfolio item
+(https://github.com/dmochkin/dev-toolkit); the user pushes it. So it never holds secrets,
+and files that describe the user's own projects are git-ignored (see
+[management/](#management)).
 
 ## Ownership
 
@@ -54,7 +55,7 @@ dev-toolkit/
 | --- | --- | --- |
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
-| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit may go public. |
+| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
 | `.claude/skills/manager/` | The manager agent's skill. | Claude Code finds a folder's skills under `.claude/skills/`. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
