@@ -15,6 +15,10 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 - Show each document to the user and get their explicit approval before moving on.
 
 ## Steps
+0. **Design branch.** Work on a branch, never on `main`: `git checkout main`, then
+   `git pull --ff-only` if the repository has a remote, then `git checkout -b design` (for a
+   change to an approved design: `design-<topic>`). `setup-project.sh` made the first commit
+   on `main`, so the branch has a base.
 1. Set `.agent/to-manager/status.md` to `designing`, with today's date.
    **PRD** (`docs/prd.md`): problem, goals, not in scope, users, numbered requirements,
    success measures.
@@ -37,10 +41,15 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 6. **Task list** (`.agent/tasks.md`) and **done checklist** (`.agent/done-checklist.md`):
    build both with the user from the PRD and design. One module per task, small enough for a
    short review, with dependencies. The user sets "Approved by user: yes" (or tells you to).
-7. Tell the user the design is ready and that they start the build with the `agent-loop` skill
-   when they want. Do not start it yourself. Set `.agent/to-manager/status.md` to
-   `ready to build`, with today's date.
+7. **Commit** the PRD, the design, the README, `scripts/check.sh` and any stack templates on
+   the design branch. The pre-commit hook runs `scripts/check.sh`, so it must pass first; if
+   it cannot pass yet, tell the user why and leave the commit to them. Never push.
+8. Tell the user the design is ready: they push the design branch, open a pull request and
+   merge it, and then start the build with the `agent-loop` skill when they want. The build
+   branches from `main`, so the design must be merged first. Do not start it yourself. Set
+   `.agent/to-manager/status.md` to `ready to build`, with today's date.
 
 ## Changing an approved design
-Mark what changes, why, and which tasks it affects. The user approves the change; then update
-the task list and note it in the Decisions table.
+Work on a `design-<topic>` branch (step 0). Mark what changes, why, and which tasks it
+affects. The user approves the change; then update the task list, note it in the Decisions
+table, and commit as in step 7.

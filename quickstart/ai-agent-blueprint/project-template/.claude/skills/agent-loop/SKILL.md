@@ -16,6 +16,11 @@ Suggested session model: Sonnet (this is routine coordination).
    If not: STOP. Tell the user the list must be built and approved first (`designer` skill).
 3. Read the newest file in `.agent/plans/`, if any, and carry on from it.
 4. Read `.agent/questions.md`. Use answered questions; note what open ones block.
+5. Mark merged tasks done. You, the orchestrator, are the one who sets a task to `done`; no
+   one else does. Run `git checkout main` and `git pull --ff-only`, then
+   `git branch --merged main`. Each task in `waiting for user` whose branch is listed was
+   merged by the user: set it to `done`. If the user says they merged a task another way
+   (for example a squash merge, which this check cannot see), set it to `done` on their word.
 
 ## 1. Readiness check (first run on a project, and whenever setup changed)
 Run the `coder` agent with: "Readiness check for the task list. Do not build."
@@ -27,7 +32,9 @@ Pick the next task with status `todo` whose dependencies are `done` and that no 
 blocks. If none can start: FULL STOP (section 6).
 
 1. Read usage again. Write the starting numbers down for the work log.
-2. `git checkout main`, then `git checkout -b <task branch>`. Set the task to `in progress`.
+2. `git checkout main`, then `git pull --ff-only` (main must hold what the user merged on
+   GitHub), then `git checkout -b <task branch>`. If the pull fails, stop and tell the user:
+   local main has diverged, and only the user fixes main. Set the task to `in progress`.
    Set `.agent/to-manager/status.md` to `building`, current task T-xx with its name.
 3. Run the `coder` agent: "Build task T-xx on branch <branch>." Give it the task text.
 4. Read its report:
@@ -39,7 +46,8 @@ blocks. If none can start: FULL STOP (section 6).
 5. Review loop (section 3).
 6. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
 7. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
-   branch is ready for their review. The user approves and pushes, or sends it back.
+   branch is ready for their review. The user approves, pushes and merges it on GitHub, or
+   sends it back. You set it to `done` once it is merged (section 0, step 5).
 8. After a whole module is approved by the user: run a retrospective with the user
    (section 7) before starting the next module.
 

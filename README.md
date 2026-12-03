@@ -17,7 +17,7 @@ are git-ignored.
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
 | `quickstart/ai-agent-blueprint/tests/` | Test the kit's hooks, installer and project template after any kit change: `bash quickstart/ai-agent-blueprint/tests/test-hooks.sh` and `bash quickstart/ai-agent-blueprint/tests/test-template.sh`. They use throwaway folders, never your real `~/.claude`. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
-| `.claude/skills/manager/` | Run the manager agent (written, not run yet). |
+| `.claude/skills/manager/` | Run the manager agent: `/manager daily` or `/manager weekly`. |
 | `docs/design.md` | How dev-toolkit works, including the manager agent. |
 
 ## How it is used
@@ -32,9 +32,8 @@ are git-ignored.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
   that approval is not valid.
 
-The manager agent, which will keep projects and dev-toolkit in sync, is written as a skill
-but not run yet: it needs kit changes listed in `docs/design.md` first. Until then, the
-runbook below is done by hand.
+The manager agent keeps the projects and dev-toolkit in sync (see `docs/design.md`). The
+runbook below is the same work done by hand.
 
 ## Runbook
 

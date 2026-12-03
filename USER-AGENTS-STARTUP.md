@@ -25,7 +25,9 @@ bash quickstart/ai-agent-blueprint/project-template/setup-project.sh ~/Developer
 
 This copies the kit's project files, never overwriting a file that already exists, and adds
 the kit's lines to `.gitignore`, including `.agent/`. If the folder has no git repository, it
-creates one on `main`. It turns on the pre-commit hook (secret scan and `scripts/check.sh`).
+creates one on `main`. In a repository with no commits yet, it commits the kit files as the
+first commit on `main`, so task branches have a base. Then it turns on the pre-commit hook
+(secret scan and `scripts/check.sh`).
 
 ### 2. Copy the rules
 

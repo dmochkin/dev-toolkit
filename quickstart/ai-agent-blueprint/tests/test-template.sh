@@ -9,6 +9,11 @@ work_folder="$(mktemp -d)"
 trap 'rm -rf "$work_folder"' EXIT
 project="$work_folder/project"
 
+# The tests never read your own git settings, and need no git identity of yours.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid
+export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
+
 passed=0
 failed=0
 
@@ -38,11 +43,17 @@ set_check_result() { # pass | fail
   fi
 }
 
+commit_count() { git -C "$1" rev-list --count HEAD 2>/dev/null || echo 0; }
+
 echo "== setup script"
 bash "$template/setup-project.sh" "$project" >/dev/null
-git -C "$project" config user.name "Test"
-git -C "$project" config user.email "test@example.invalid"
 check "CLAUDE.md copied" yes "$(exists CLAUDE.md)"
+check "first commit made" 1 "$(commit_count "$project")"
+check "first commit is on main" main "$(git -C "$project" branch --show-current)"
+check "first commit holds the kit files" yes "$(git -C "$project" ls-files --error-unmatch CLAUDE.md scripts/check.sh .gitignore >/dev/null 2>&1 && echo yes || echo no)"
+check "first commit leaves .agent out" "" "$(git -C "$project" ls-files .agent)"
+check "first commit leaves the runbook out" "" "$(git -C "$project" ls-files docs/runbook.md)"
+check "first commit leaves the tree clean" "" "$(git -C "$project" status --porcelain)"
 check "agents copied" yes "$(exists .claude/agents/reviewer.md)"
 check "project settings created" yes "$(exists .claude/settings.json)"
 check "setup script not copied" no "$(exists setup-project.sh)"
@@ -61,8 +72,26 @@ check "pre-commit hook on" .githooks "$(git -C "$project" config core.hooksPath)
 second_run=$(bash "$template/setup-project.sh" "$project")
 check "second run copies nothing" yes "$(grep -q 'Copied 0 files. Added 0 lines' <<<"$second_run" && echo yes || echo no)"
 check "second run lists skipped files" yes "$(grep -q 'CLAUDE.md' <<<"$second_run" && echo yes || echo no)"
+check "second run makes no commit" 1 "$(commit_count "$project")"
+
+existing_repo="$work_folder/existing"
+git init -q -b main "$existing_repo"
+echo "my app" > "$existing_repo/app.txt"
+git -C "$existing_repo" add app.txt
+git -C "$existing_repo" commit -q -m "my own first commit"
+bash "$template/setup-project.sh" "$existing_repo" >/dev/null
+check "repo with commits: setup commits nothing" 1 "$(commit_count "$existing_repo")"
+check "repo with commits: kit files left for the user" yes "$(git -C "$existing_repo" status --porcelain | grep -q CLAUDE.md && echo yes || echo no)"
+
+echo "== build loop and designer git steps"
+loop_skill="$project/.claude/skills/agent-loop/SKILL.md"
+check "loop pulls main before a task branch" yes "$(grep -q '`git checkout main`, then `git pull --ff-only`' "$loop_skill" && echo yes || echo no)"
+check "loop says who marks a task done" yes "$(grep -q 'You, the orchestrator, are the one who sets a task to `done`' "$loop_skill" && echo yes || echo no)"
+check "settings allow git pull --ff-only" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(git pull --ff-only)")] | length' "$project/.claude/settings.json")"
+check "designer works on a design branch" yes "$(grep -q 'git checkout -b design' "$project/.claude/skills/designer/SKILL.md" && echo yes || echo no)"
 
 echo "== pre-commit hook"
+echo "notes" > "$project/notes.txt"
 check "unset check.sh refuses commit" refused "$(try_commit "first")"
 set_check_result pass
 check "template itself has no secrets" committed "$(try_commit "initial")"

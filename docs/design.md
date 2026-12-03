@@ -1,7 +1,6 @@
 # dev-toolkit design
 
-Status: design. The manager agent, the daily review point and the project status file
-described below do not exist yet. Each section says what exists today.
+Status: in use. Everything described here exists and works today.
 
 ## Purpose
 
@@ -55,11 +54,11 @@ dev-toolkit/
 | --- | --- | --- |
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
-| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
+| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md`, `management/stack.md` and `management/STOP.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
 | `.claude/skills/manager/` | The manager agent's skill. | Claude Code finds a folder's skills under `.claude/skills/`. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
-| `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. The manager's own files go here once it is designed. |
+| `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. |
 | `quickstart/` | What a new project gets once, at startup. | After startup the project owns its copy. |
 
 ## Point Zero
@@ -71,7 +70,7 @@ loaded into it. Earlier project states are ignored.
 
 ### coding-style.md
 
-The coding style handbook. Added once the user's review of the draft is done.
+The coding style handbook. Reviewers judge code against it.
 
 ### user-decisions.md
 
@@ -188,8 +187,8 @@ Git-ignored: losing a few recommendation files to a machine failure does little 
 
 ### ai-agent-blueprint/
 
-The agent kit. The user moves it here from `~/Developer/ai-agent-test/`. The manager cannot
-change it: kit changes are proposals the user applies by hand.
+The agent kit. The manager cannot change it: kit changes are proposals the user applies by
+hand.
 
 ### stack-templates/
 
@@ -248,10 +247,6 @@ The manager collects these files into the recommendations. Nothing moves into de
 until the user approves it.
 
 ## Manager agent
-
-Written as a skill, not run yet. It needs the
-[kit changes for the user](#kit-changes-for-the-user) before it can work on a project: until
-then, no project has `.agent/to-manager/`.
 
 - A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
   folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
@@ -393,8 +388,9 @@ Code becoming available only on Max.
   notification, and a "Stop" section at the top of `YYYY-MM-DD-subscription-check.md`,
   which also lists each point checked, with a quote and URL.
 - All agent work is then blocked and stays stopped until the user has resolved it. The
-  manager writes `management/STOP.md` with the reason; the kit's hooks refuse every tool
-  call while it exists; only the user deletes it.
+  manager writes the subscription-check file, sends the notification, and writes
+  `management/STOP.md` with the reason last, because the kit's hooks refuse every tool call
+  while it exists, the manager's own included. Only the user deletes it. It is git-ignored.
 
 > **Models that need usage credits never run.** Desktop can skip a scheduled task whose model
 > requires usage credits on the plan, "including Run now"
@@ -420,30 +416,27 @@ What the docs said on 2026-12-02:
 - A base done-checklist. The kit template already ships `.agent/done-checklist.md` with the
   general items, so a second copy would duplicate it.
 
-## Kit changes for the user
+## Kit changes from this design (applied)
 
-- Kit change: the kit's agents read the distributed rules in `.agent/rules/`
-  (`coding-style.md` and `user-decisions.md`), the base for their work, so they
-  don't spend tokens arguing over settled points. This includes the reviewer: it may read
-  `.agent/rules/` and nothing else in `.agent/`. The rules are not design or intent, so it
-  still judges the code alone. The user edits the kit.
-- Kit change: replace "Work starts only when the user says so. Nothing is fully automated."
-  (kit `CLAUDE.md`, "The user decides") with the flag rule in
-  [Manager agent](#manager-agent). The user edits the kit.
-- Kit change: the reviewer reports move from `.agent/reviews/` to `.agent/reviewer-reports/`,
-  and `.agent/retro.md` moves to `.agent/to-manager/retro.md` (kit `CLAUDE.md`, the
-  `agent-loop` skill and `setup-project.sh`). The user edits the kit.
-- Kit change: during design, the `designer` skill asks the user for versions and stack
-  templates (see [stack.md](#stackmd)). The user edits the kit.
-- Kit change: the kit's `usage-gate.sh` refuses every tool call, in every session, while
+These kit changes came from this design. All of them are in the kit and covered by its tests
+(`tests/test-hooks.sh`, `tests/test-template.sh`); they stay listed so their reasons are kept.
+
+- The kit's agents read the distributed rules in `.agent/rules/` (`coding-style.md` and
+  `user-decisions.md`), the base for their work, so they don't spend tokens arguing over
+  settled points. This includes the reviewer: it may read `.agent/rules/` and nothing else
+  in `.agent/`. The rules are not design or intent, so it still judges the code alone.
+- Kit `CLAUDE.md`, "The user decides", has the flag rule from
+  [Manager agent](#manager-agent).
+- Reviewer reports are in `.agent/reviewer-reports/`, and the retrospective is in
+  `.agent/to-manager/retro.md` (kit `CLAUDE.md`, the `agent-loop` skill and
+  `setup-project.sh`).
+- During design, the `designer` skill asks the user for versions and stack templates (see
+  [stack.md](#stackmd)).
+- The kit's `usage-gate.sh` refuses every tool call, in every session, while
   `~/Developer/dev-toolkit/management/STOP.md` exists (see
-  [Subscription check](#6-subscription-check)). The user edits the kit.
-- Kit change: the kit's agents write `.agent/to-manager/status.md` and the daily reviews in
-  `.agent/to-manager/daily-reviews/` (see
-  [Project status file](#project-status-file)). The user edits the kit.
-- Kit change: the kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks and
-  hard resets while a project is on `main`, because `main` changes only through a pull
-  request the user merges on GitHub. The user edits the kit.
-
-The exact edits for all of these are in the user's recommendations file of 2026-12-02,
-approved on that day.
+  [Subscription check](#6-subscription-check)).
+- The kit's agents write `.agent/to-manager/status.md` and the daily reviews in
+  `.agent/to-manager/daily-reviews/` (see [Project status file](#project-status-file)).
+- The kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks and hard resets
+  while a project is on `main`, because `main` changes only through a pull request the user
+  merges on GitHub.

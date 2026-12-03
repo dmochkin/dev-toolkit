@@ -194,11 +194,15 @@ the subscription, with no separate charge:
 Write the result in this run's subscription-check file, with a short quote and the URL for
 each point.
 
-If anything has moved outside the subscription:
+If anything has moved outside the subscription, do these in this order, because once
+`management/STOP.md` exists the kit refuses every tool call, this run's included:
 
-1. Write `management/STOP.md`: what changed, the quote, the URL and the date.
-2. Put it first in the subscription-check file, under "Stop".
-3. Send the notification at once (section 5), then stop the run. Skip the release check.
+1. Write the subscription-check file, with what changed, the quote, the URL and the date
+   first, under "Stop".
+2. Send the notification at once (section 5).
+3. Write `management/STOP.md` last: what changed, the quote, the URL and the date. The run
+   ends here; the release check is skipped. `management/STOP.md` is git-ignored, so it is
+   never committed.
 
 ### 3.2 Release check
 
