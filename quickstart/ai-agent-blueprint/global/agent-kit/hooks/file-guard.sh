@@ -45,8 +45,8 @@ if project_uses_agent_kit; then
   case "$tool_name" in
     Write|Edit|MultiEdit|NotebookEdit)
       case "$absolute_path" in
-        */.agent/rules/*|*/.agent/rules)
-          deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it. To change a rule, propose it in the daily review." ;;
+        */.agent/rules/*|*/.agent/rules|*/.agent/rules-incoming/*|*/.agent/rules-incoming)
+          deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review." ;;
       esac ;;
   esac
 fi

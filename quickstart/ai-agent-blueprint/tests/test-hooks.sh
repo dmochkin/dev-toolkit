@@ -124,7 +124,7 @@ done
 
 echo "== bash guard on the distributed rules"
 for denied in "echo x >> .agent/rules/coding-style.md" "sed -i '' s/a/b/ .agent/rules/user-decisions.md" \
-              "rm -r .agent/rules" "cd .agent/rules && rm coding-style.md" "cp /tmp/x.md \"$project/.agent/rules/coding-style.md\""; do
+              "rm -r .agent/rules" "cd .agent/rules && rm coding-style.md" "echo x > .agent/rules-incoming/coding-style.md" "cp /tmp/x.md \"$project/.agent/rules/coding-style.md\""; do
   check "kit project, deny: $denied" deny "$(decision_of bash-guard.sh "$(bash_call "$denied")")"
 done
 check "kit project, allow: cat .agent/rules/coding-style.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .agent/rules/coding-style.md")")"
@@ -150,6 +150,7 @@ check "kit project: write distributed rules" deny "$(decision_of file-guard.sh "
 check "kit project: write distributed rules, relative" deny "$(decision_of file-guard.sh "$(file_call Write ".agent/rules/user-decisions.md")")"
 check "kit project: read distributed rules" allow "$(decision_of file-guard.sh "$(file_call Read "$project/.agent/rules/coding-style.md")")"
 check "kit project: write plan" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/plans/next.md")")"
+check "kit project: write staged rules" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/rules-incoming/coding-style.md")")"
 check "manager session: write a project's rules" allow "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/rules/coding-style.md")" "$plain_project")"
 
 echo "== usage recorder"
@@ -279,6 +280,21 @@ decision_of notify-hook.sh '{"hook_event_name":"Stop"}' >/dev/null
 check "stop with nothing waiting is quiet" 0 "$(wc -l < "$AGENT_KIT_NOTIFY_LOG" | tr -d ' ')"
 decision_of notify-hook.sh '{"hook_event_name":"Notification","message":"Claude needs permission"}' >/dev/null
 check "notification event notifies" 1 "$(wc -l < "$AGENT_KIT_NOTIFY_LOG" | tr -d ' ')"
+
+echo "== take-rules script"
+mkdir -p "$project/.agent/rules-incoming" "$project/.agent/rules"
+echo "old rules" > "$project/.agent/rules/coding-style.md"
+echo "new rules" > "$project/.agent/rules-incoming/coding-style.md"
+echo "half written" > "$project/.agent/rules-incoming/.coding-style.md.tmp"
+take_output=$(CLAUDE_PROJECT_DIR="$project" bash "$kit/take-rules.sh")
+check "take-rules: new rules taken in" "new rules" "$(cat "$project/.agent/rules/coding-style.md")"
+check "take-rules: staged copy moved" no "$([ -f "$project/.agent/rules-incoming/coding-style.md" ] && echo yes || echo no)"
+check "take-rules: says what it took" yes "$(grep -q 'Took the new coding-style.md' <<<"$take_output" && echo yes || echo no)"
+check "take-rules: half-written file left alone" yes "$([ -f "$project/.agent/rules-incoming/.coding-style.md.tmp" ] && echo yes || echo no)"
+check "take-rules: decisions untouched when none staged" no "$([ -f "$project/.agent/rules/user-decisions.md" ] && echo yes || echo no)"
+check "take-rules: nothing waiting" "No new rules waiting." "$(CLAUDE_PROJECT_DIR="$project" bash "$kit/take-rules.sh")"
+check "take-rules: plain project refused" 1 "$(CLAUDE_PROJECT_DIR="$plain_project" bash "$kit/take-rules.sh" >/dev/null; echo $?)"
+rm -rf "$project/.agent/rules-incoming" "$project/.agent/rules"
 
 echo "== session guard"
 echo '{}' > "$test_home/.claude/settings.json"

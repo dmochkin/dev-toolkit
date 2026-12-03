@@ -88,6 +88,8 @@ loop_skill="$project/.claude/skills/agent-loop/SKILL.md"
 check "loop pulls main before a task branch" yes "$(grep -q '`git checkout main`, then `git pull --ff-only`' "$loop_skill" && echo yes || echo no)"
 check "loop says who marks a task done" yes "$(grep -q 'You, the orchestrator, are the one who sets a task to `done`' "$loop_skill" && echo yes || echo no)"
 check "settings allow git pull --ff-only" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(git pull --ff-only)")] | length' "$project/.claude/settings.json")"
+check "loop takes in staged rules before a task" yes "$(grep -q 'bash ~/.claude/agent-kit/take-rules.sh' "$loop_skill" && echo yes || echo no)"
+check "settings allow take-rules" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(bash ~/.claude/agent-kit/take-rules.sh)")] | length' "$project/.claude/settings.json")"
 check "designer works on a design branch" yes "$(grep -q 'git checkout -b design' "$project/.claude/skills/designer/SKILL.md" && echo yes || echo no)"
 
 echo "== pre-commit hook"

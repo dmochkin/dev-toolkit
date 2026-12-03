@@ -3,6 +3,11 @@
 # always wins. Only what the user merged is distributed, never the working tree or an open
 # manager branch.
 #
+# The rules are staged in .agent/rules-incoming/, never written into .agent/rules/ directly:
+# the project's agents take them in with the kit's take-rules.sh at the start of their next
+# task, so rules never change under a task that is running. So no project is skipped for
+# building or being paused, and a project that works at night still gets its rules.
+#
 #   bash .claude/skills/manager/scripts/distribute.sh <project name>...
 #
 # Each project is a folder in ~/Developer with an .agent folder. Prints one line per project:
@@ -24,7 +29,7 @@ for project in "$@"; do
     any_skipped=true
     continue
   fi
-  target_dir="$project_dir/.agent/rules"
+  target_dir="$project_dir/.agent/rules-incoming"
   mkdir -p "$target_dir"
   copied_all=true
   for rules_file in "${distributed_rules[@]}"; do

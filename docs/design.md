@@ -194,7 +194,7 @@ Only the manager uses the file, so it stays in dev-toolkit and is not distribute
   is never offered back to the user (no load/unload cycle). Project agents don't need to
   know the list.
 - Each time a project proposes a discarded rule again, the manager adds a "Re-proposals"
-  row. Every recommendations file lists that run's re-proposed rules, with the project and
+  row (`scripts/add-reproposal.sh`, which skips a row that is already there). Every recommendations file lists that run's re-proposed rules, with the project and
   the number of rows, for information only, not as items to tick. Repeats cost tokens, and
   a rule that keeps coming back may have been discarded wrongly.
 
@@ -283,7 +283,12 @@ until the user approves it.
   which is already paid for. No extra usage, credits, paid APIs or paid tools. If a job
   would cost money, the manager stops and flags it in the recommendations. See
   UD-01, "Budget: zero spend", in `rules/user-decisions.md`.
-- Runs on its own once a day, between 11pm and 5am, or when the user starts it.
+- Runs on its own once a day at 05:15, or when the user starts it. The scheduled tasks the
+  user sets up run the daily run at 05:15 and the weekly run once a week after it, just
+  after the kit's night resume window (23:00 to 05:00, `NIGHT_RESUME_START_HOUR` and
+  `NIGHT_RESUME_END_HOUR` in the kit's `config.sh`). So the manager does not take the
+  usage that paused projects wait for at night. A project that resumed at night may still
+  be working; both stay under the kit's usage gate.
 - The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
   Each scheduled task the user sets up passes one of them.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
@@ -301,9 +306,15 @@ until the user approves it.
 - The kit's usage gate applies to every session in dev-toolkit, as it does in kit projects:
   no fresh usage reading or extra usage on means every tool is refused, and 80% is a hard
   stop. dev-toolkit has no `.agent/` folder, so the gate refuses there but never pauses.
-- A run is all or nothing. If it stops before the end, the next run starts again from the
-  beginning, so everything it writes is checked against the current state. A missed run
-  needs no catch-up for the same reason: the next run reads the current state.
+- Runs keep no state of their own. Nothing is marked "applied", "carried over" or
+  "answered" in any file: every run works it out again from the files and git
+  (`scripts/carry-over.sh`), so a run that stops half way, or runs twice, does no harm, and
+  a missed run needs no catch-up.
+- The mechanical jobs are scripts in `.claude/skills/manager/scripts/`, tested by
+  `tests/test-manager.sh`: the usage check, the branch, the project list, the pin check,
+  carry-over, re-proposals, distribution, the release lookup and the notification. The
+  model keeps the judgement: collecting and wording proposals, applying approved items,
+  and acting on answers.
 - The manager commits to dev-toolkit on its own branch, never on `main`. The user pushes
   the branch, opens a pull request, reviews it and merges it on GitHub.
 - At most one manager branch is open. `scripts/start-branch.sh` updates `main` with
@@ -350,18 +361,26 @@ the kit's global guards run as well.
 - The user ticks what is approved. Only approved items are applied: kit items by the user,
   everything else by the manager. The manager may commit an item to dev-toolkit only after
   the user has approved it.
-- The next daily run applies every ticked item and marks it "applied" in that file.
-- Unticked items carry over into the next daily file, once: the file they came from marks
-  them "carried over". So nothing is lost and nothing is offered twice.
+- Every item and question has a stable id, given when it is first offered and kept when
+  it is carried over: `I-YYYY-MM-DD-NN` and `Q-YYYY-MM-DD-NN`.
+- The next daily run reads only the latest earlier recommendations file, the one where the
+  user ticks. It applies every ticked item, one commit each, with the item's id in a
+  `Manager-Item:` commit trailer. An item is applied when its id is in a trailer on
+  `main`, and waits for the user's merge while the trailer is only on the open manager
+  branch, so a rerun never applies it twice. The manager never edits an earlier file.
+- Unticked items carry over into the next daily file with the same id. Because only the
+  latest file is read, nothing is lost and nothing is offered twice; a tick in an older
+  file is ignored.
 - A struck-through item is rejected: it is dropped and never offered again.
 - Every file (the weekly ones too) opens with three separate sections, so the user does not
   hunt for what needs them: **Questions** (to answer), **To do** (for the user to do: kit
   items, pins to pass on, a missed check, project problems) and **Notes** (information
   only).
 - A question has a checkbox and an "Answer:" line. The user writes the answer and ticks the
-  box. The next daily run acts on it within the manager's limits, puts anything it may not
-  do under "To do", and marks the question "answered". It never asks an answered or
-  struck-through question again. Unanswered questions carry over like unticked items.
+  box. The next daily run acts on it within the manager's limits and puts anything it may
+  not do under "To do". An answered question is not carried over, so it is never asked
+  again, and neither is a struck-through one. Unanswered questions carry over like unticked
+  items, from the daily file and from the weekly files written since.
 
 ### 2. Distribute
 
@@ -376,9 +395,12 @@ the kit's global guards run as well.
   merge: a project's copy is the master's file, byte for byte. Projects have no local
   additions: the kit's guards refuse project agents' writes to `.agent/rules/`, and a rule a
   project wants goes through its daily review instead.
-- A project with status `building` or `paused` may be working at night, so distribution to it
-  is skipped. The recommendations file says which projects were skipped and why. The next
-  run retries, or the user runs it by hand while the project is idle.
+- Rules are staged, not written in place: the manager writes them to the project's
+  `.agent/rules-incoming/`, and the project's agents take them into `.agent/rules/` with
+  the kit's `take-rules.sh` at the start of each task (`agent-loop`) and of design work
+  (`designer`). So rules never change under a running task, and no project is skipped for
+  building or being paused, which would starve a project that builds at night. Project
+  agents can write neither folder; the kit's guards refuse it.
 
 ### 3. Pin check
 
@@ -394,14 +416,16 @@ Runs with the daily run. Reads each managed project's pinned versions and keeps 
   question if it lists none. The manager never edits project code, so a ticked pin item is
   passed to the user for the project's agents.
 
-Pin files it reads: `pyproject.toml`, `requirements*.txt`, `Dockerfile` (`FROM` lines),
-`compose.yaml` (`image:` lines) and `package.json`. A new stack adds its pin files to this
-list.
+Pin files it reads (`scripts/pin-check.sh`): `pyproject.toml` (dependency lists),
+`requirements*.txt`, `Dockerfile*` (`FROM` lines), the compose files (`image:` lines) and
+`package.json`. An image pinned by digest counts as exact. A new stack adds its pin files to
+the script and its tests.
 
 ### 4. Project list
 
 Runs with the daily run.
 
+- `scripts/list-projects.sh` finds the projects and reads their status files.
 - Adds a project to `management/projects.md` when it finds the kit loaded in a project
   folder in `~/Developer` that is not yet listed: one with an `.agent/to-manager/status.md`.
 - Refreshes each project's Summary, Status and Current task from its `README.md` and
@@ -414,7 +438,10 @@ Runs with the daily run.
 ### 5. Release check
 
 Runs weekly, after the subscription check, and only if that check passed. Uses web search,
-unless Anthropic's docs or the user say it is outside the subscription. Searches the internet for new versions and writes only the
+unless Anthropic's docs or the user say it is outside the subscription. Packages on PyPI
+or npm, and projects with GitHub releases, are looked up in their registry by
+`scripts/release-lookup.sh`, exactly and without web search; the rest (base images, Python
+itself) on their own release pages. It writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the

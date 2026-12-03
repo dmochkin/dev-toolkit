@@ -6,6 +6,7 @@
       "Bash(bash scripts/review-diff.sh:*)",
       "Bash(bash scripts/scan-secrets.sh:*)",
       "Bash(bash ~/.claude/agent-kit/pause.sh:*)",
+      "Bash(bash ~/.claude/agent-kit/take-rules.sh)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git add:*)",

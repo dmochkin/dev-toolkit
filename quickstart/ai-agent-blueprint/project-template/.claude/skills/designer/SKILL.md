@@ -18,7 +18,8 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 0. **Design branch.** Work on a branch, never on `main`: `git checkout main`, then
    `git pull --ff-only` if the repository has a remote, then `git checkout -b design` (for a
    change to an approved design: `design-<topic>`). `setup-project.sh` made the first commit
-   on `main`, so the branch has a base.
+   on `main`, so the branch has a base. Run `bash ~/.claude/agent-kit/take-rules.sh` to take
+   in any rules the dev-toolkit manager staged.
 1. Set `.agent/to-manager/status.md` to `designing`, with today's date.
    **PRD** (`docs/prd.md`): problem, goals, not in scope, users, numbered requirements,
    success measures.

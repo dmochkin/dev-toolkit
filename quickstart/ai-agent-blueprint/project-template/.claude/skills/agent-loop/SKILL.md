@@ -31,7 +31,9 @@ the user's green flag. Do not start building until the user says go.
 Pick the next task with status `todo` whose dependencies are `done` and that no open question
 blocks. If none can start: FULL STOP (section 6).
 
-1. Read usage again. Write the starting numbers down for the work log.
+1. Read usage again. Write the starting numbers down for the work log. Run
+   `bash ~/.claude/agent-kit/take-rules.sh`: it takes in any rules the dev-toolkit manager
+   staged in `.agent/rules-incoming/`, so a task always runs under one set of rules.
 2. `git checkout main`, then `git pull --ff-only` (main must hold what the user merged on
    GitHub), then `git checkout -b <task branch>`. If the pull fails, stop and tell the user:
    local main has diverged, and only the user fixes main. Set the task to `in progress`.

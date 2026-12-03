@@ -96,8 +96,8 @@ if command_writes_to "$protected_path"; then
 fi
 
 # --- Kit projects: the distributed rules are written only by the dev-toolkit manager.
-if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rules(/|[[:space:]\"';&|)]|\$)"; then
-  deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it. To change a rule, propose it in the daily review."
+if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rules(-incoming)?(/|[[:space:]\"';&|)]|\$)"; then
+  deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review."
 fi
 
 # --- Running code straight from the internet.

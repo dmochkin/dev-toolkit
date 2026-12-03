@@ -51,7 +51,7 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `.agent/to-manager/retro.md` | Retrospective after every module; the manager collects its improvements | no |
 | `.agent/plans/` | Plan for the next stage, written whenever work stops | no |
 | `.agent/reviewer-reports/` | Reviewer findings per task and round | no |
-| `.agent/rules/` | Coding style and user decisions, copied from dev-toolkit by the manager | no |
+| `.agent/rules/` | Coding style and user decisions from dev-toolkit. The manager stages new copies in `.agent/rules-incoming/`; `take-rules.sh` takes them in at the start of a task | no |
 | `.agent/to-manager/status.md` | Project status and current task, for the manager | no |
 | `.agent/to-manager/daily-reviews/` | One review per task per working day, for the manager | no |
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |

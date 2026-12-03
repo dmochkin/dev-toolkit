@@ -233,23 +233,194 @@ git -C "$toolkit" checkout -q -b manager/2026-12-03 main
 echo "- CS-24: approved today, not merged yet" >> "$toolkit/rules/coding-style.md"
 git -C "$toolkit" commit -q -am "Apply CS-24"
 echo "- CS-25: not even committed" >> "$toolkit/rules/coding-style.md"
-mkdir -p "$app/.agent/rules"
-echo "- CS-99: a local addition" > "$app/.agent/rules/coding-style.md"
+mkdir -p "$app/.agent/rules" "$app/.agent/rules-incoming"
+echo "rules the running task works under" > "$app/.agent/rules/coding-style.md"
+echo "- CS-99: an old staged copy" > "$app/.agent/rules-incoming/coding-style.md"
+staged="$app/.agent/rules-incoming"
 check "distribute reports the project" "distributed: app" "$(bash "$scripts/distribute.sh" app)"
 check "project gets main's coding style, byte for byte" yes \
-  "$(git -C "$toolkit" show main:rules/coding-style.md | cmp -s - "$app/.agent/rules/coding-style.md" && echo yes || echo no)"
+  "$(git -C "$toolkit" show main:rules/coding-style.md | cmp -s - "$staged/coding-style.md" && echo yes || echo no)"
 check "project gets main's decisions" yes \
-  "$(git -C "$toolkit" show main:rules/user-decisions.md | cmp -s - "$app/.agent/rules/user-decisions.md" && echo yes || echo no)"
-check "unmerged rule not distributed" no "$(grep -q CS-24 "$app/.agent/rules/coding-style.md" && echo yes || echo no)"
-check "uncommitted rule not distributed" no "$(grep -q CS-25 "$app/.agent/rules/coding-style.md" && echo yes || echo no)"
-check "local addition overwritten" no "$(grep -q CS-99 "$app/.agent/rules/coding-style.md" && echo yes || echo no)"
-check "no temporary files left" "" "$(ls -A "$app/.agent/rules" | grep tmp)"
+  "$(git -C "$toolkit" show main:rules/user-decisions.md | cmp -s - "$staged/user-decisions.md" && echo yes || echo no)"
+check "unmerged rule not distributed" no "$(grep -q CS-24 "$staged/coding-style.md" && echo yes || echo no)"
+check "uncommitted rule not distributed" no "$(grep -q CS-25 "$staged/coding-style.md" && echo yes || echo no)"
+check "old staged copy overwritten" no "$(grep -q CS-99 "$staged/coding-style.md" && echo yes || echo no)"
+check "rules of the running task untouched" "rules the running task works under" "$(cat "$app/.agent/rules/coding-style.md")"
+check "no temporary files left" "" "$(ls -A "$staged" | grep tmp)"
+echo "Status: building (since 2026-12-01)" > "$app/.agent/to-manager/status.md"
+check "building project still gets its rules" "distributed: app" "$(bash "$scripts/distribute.sh" app)"
 mkdir -p "$developer/no-kit"
 check "project without .agent: skipped" "skipped: no-kit: no .agent folder" "$(bash "$scripts/distribute.sh" no-kit)"
 check "skipped project: exit 1" 1 "$(bash "$scripts/distribute.sh" no-kit >/dev/null; echo $?)"
 check "path instead of a name: skipped" "skipped: ../x: not a project folder name" "$(bash "$scripts/distribute.sh" ../x)"
 git -C "$toolkit" checkout -q -- rules/coding-style.md
 git -C "$toolkit" checkout -q main
+git -C "$toolkit" branch -q -D manager/2026-12-03 manager/2026-12-02
+
+echo "== carry-over.sh"
+recommendations="$toolkit/management/recommendations"
+cat > "$recommendations/2026-11-30-recommendations.md" <<'EOF'
+- [x] I-2026-11-30-09 · Ticked in an older file, after it was carried over
+EOF
+cat > "$recommendations/2026-12-01-recommendations.md" <<'EOF'
+# Recommendations 2026-12-01
+
+## Questions
+- [x] Q-2026-12-01-01 · Which port? (from app)
+  Answer: 8080
+- [x] Q-2026-12-01-02 · Ticked, no answer
+  Answer:
+- [ ] Q-2026-12-01-03 · Still open
+  Answer:
+- [ ] ~~Q-2026-12-01-04 · Dismissed~~
+
+## Items
+- [x] I-2026-12-01-01 · Add a rule (from app, review-t01-20261201.md)
+- [x] I-2026-11-30-02 · Committed on main (carried over from 2026-11-30)
+- [x] I-2026-12-01-03 · Committed on the open branch
+- [ ] I-2026-12-01-04 · Not ticked
+- [ ] ~~I-2026-12-01-05 · Struck through~~
+- [x] A ticked line with no id
+EOF
+cat > "$recommendations/2026-11-29-release-check.md" <<'EOF'
+- [ ] Q-2026-11-29-01 · An old weekly question
+EOF
+cat > "$recommendations/2026-12-02-subscription-check.md" <<'EOF'
+- [ ] Q-2026-12-02-01 · This week's question
+EOF
+cat > "$recommendations/2026-12-02-recommendations.md" <<'EOF'
+- [x] I-2026-12-02-01 · Today's own file, half written by a run that stopped
+EOF
+git -C "$toolkit" commit -q --allow-empty -m "Apply I-2026-11-30-02" --trailer "Manager-Item: I-2026-11-30-02"
+git -C "$toolkit" checkout -q -b manager/2026-12-02 main
+git -C "$toolkit" commit -q --allow-empty -m "Apply I-2026-12-01-03" --trailer "Manager-Item: I-2026-12-01-03"
+before=$(cat "$recommendations"/*.md | cksum)
+carry_output=$(bash "$scripts/carry-over.sh")
+has_line() { grep -qxF -- "$1" <<<"$carry_output" && echo yes || echo no; }
+tab=$'\t'
+check "reads the latest earlier daily file" yes "$(has_line "source${tab}2026-12-01-recommendations.md")"
+check "reads this week's weekly file" yes "$(has_line "source${tab}2026-12-02-subscription-check.md")"
+check "reads nothing else" 2 "$(grep -c '^source' <<<"$carry_output")"
+check "ticked item: apply" yes "$(has_line "apply${tab}I-2026-12-01-01${tab}Add a rule (from app, review-t01-20261201.md)")"
+check "trailer on main: applied" yes "$(has_line "applied${tab}I-2026-11-30-02${tab}Committed on main (carried over from 2026-11-30)")"
+check "trailer on the open branch: waiting" yes "$(has_line "waiting${tab}I-2026-12-01-03${tab}Committed on the open branch")"
+check "unticked item: carry, same id" yes "$(has_line "carry${tab}I-2026-12-01-04${tab}Not ticked")"
+check "struck item: rejected" yes "$(has_line "rejected${tab}I-2026-12-01-05${tab}Struck through")"
+check "line without an id: reported" yes "$(has_line "no-id${tab}- [x] A ticked line with no id")"
+check "answered question: answer" yes "$(has_line "answer${tab}Q-2026-12-01-01${tab}Which port? (from app)${tab}8080")"
+check "ticked question with no answer: carry" yes "$(has_line "carry${tab}Q-2026-12-01-02${tab}Ticked, no answer")"
+check "open question: carry" yes "$(has_line "carry${tab}Q-2026-12-01-03${tab}Still open")"
+check "struck question: dismissed" yes "$(has_line "dismissed${tab}Q-2026-12-01-04${tab}Dismissed")"
+check "weekly question: carry" yes "$(has_line "carry${tab}Q-2026-12-02-01${tab}This week's question")"
+check "older daily file ignored" no "$(grep -q I-2026-11-30-09 <<<"$carry_output" && echo yes || echo no)"
+check "older weekly file ignored" no "$(grep -q Q-2026-11-29-01 <<<"$carry_output" && echo yes || echo no)"
+check "today's own file ignored" no "$(grep -q I-2026-12-02-01 <<<"$carry_output" && echo yes || echo no)"
+check "rerun gives the same answer" "$carry_output" "$(bash "$scripts/carry-over.sh")"
+check "no file is changed" "$before" "$(cat "$recommendations"/*.md | cksum)"
+git -C "$toolkit" commit -q --allow-empty -m "Act on Q-2026-12-01-01" --trailer "Manager-Item: Q-2026-12-01-01"
+check "question acted on with a commit: answered" yes \
+  "$(grep -qxF "answered${tab}Q-2026-12-01-01${tab}Which port? (from app)${tab}8080" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
+git -C "$toolkit" checkout -q main
+git -C "$toolkit" branch -q -D manager/2026-12-02
+rm -f "$recommendations"/*.md
+check "no earlier files: nothing to do" "" "$(bash "$scripts/carry-over.sh")"
+
+echo "== add-reproposal.sh"
+cp "$repo/management/discarded-rules.md" "$toolkit/management/discarded-rules.md"
+discarded_copy="$toolkit/management/discarded-rules.md"
+awk '{ print } /^\| --- \| --- \| --- \| --- \| --- \|$/ { print "| CS-03 | 2026-12-01 10:00 | coding-style.md | Old naming rule | deleted |" }' \
+  "$discarded_copy" > "$discarded_copy.new" && mv "$discarded_copy.new" "$discarded_copy"
+reproposal() { bash "$scripts/add-reproposal.sh" "$@"; }
+check "first re-proposal: added" "added|CS-03: proposed again 1 times" "$(reproposal CS-03 app 2026-12-01 | paste -sd'|' -)"
+check "same project and date again: not counted" "already recorded|CS-03: proposed again 1 times" "$(reproposal CS-03 app 2026-12-01 | paste -sd'|' -)"
+check "another project: counted" "added|CS-03: proposed again 2 times" "$(reproposal CS-03 web 2026-12-01 | paste -sd'|' -)"
+check "one row per re-proposal" 2 "$(grep -c '^| CS-03 | ' <(sed -n '/^## Re-proposals/,$p' "$discarded_copy"))"
+check "a rule that is not discarded: refused" 1 "$(reproposal CS-05 app 2026-12-01 >/dev/null 2>&1; echo $?)"
+check "a malformed id: refused" 2 "$(reproposal 'CS-5; rm' app 2026-12-01 >/dev/null 2>&1; echo $?)"
+
+echo "== list-projects.sh"
+mkdir -p "$developer/web/.agent/to-manager"
+printf 'Status: building (since 2026-12-01)\nCurrent task: T-02 Container Tests\n' > "$app/.agent/to-manager/status.md"
+printf '# Project status\n\nStatus: waiting for review (since 2026-12-02)\nCurrent task: none\n' > "$developer/web/.agent/to-manager/status.md"
+printf '# Projects\n\n## app\n\n- Status: designing\n\n## gone-project\n\n- Status: done\n' > "$toolkit/management/projects.md"
+projects_output=$(bash "$scripts/list-projects.sh")
+check "listed project with its status" yes "$(grep -qxF "app${tab}building${tab}T-02 Container Tests${tab}listed" <<<"$projects_output" && echo yes || echo no)"
+check "unlisted project: new" yes "$(grep -qxF "web${tab}waiting for review${tab}none${tab}new" <<<"$projects_output" && echo yes || echo no)"
+check "listed project that is gone: missing" yes "$(grep -qxF "gone-project${tab}missing${tab}-${tab}listed" <<<"$projects_output" && echo yes || echo no)"
+check "folder without the kit: not a project" no "$(grep -q '^no-kit' <<<"$projects_output" && echo yes || echo no)"
+check "dev-toolkit: not a project" no "$(grep -q '^dev-toolkit' <<<"$projects_output" && echo yes || echo no)"
+
+echo "== pin-check.sh"
+py="$developer/py"
+mkdir -p "$py"
+printf 'ruff==0.17.6\nrequests>=2.31  # http\nflask\n-r other.txt\n# a comment\nuvicorn[standard]==0.34.0 ; python_version > "3.10"\n' > "$py/requirements.txt"
+cat > "$py/pyproject.toml" <<'EOF'
+[project]
+name = "py"
+requires-python = ">=3.12"
+authors = [{ name = "Someone" }]
+classifiers = ["Programming Language :: Python"]
+dependencies = [
+    "httpx==0.28.1",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4"]
+EOF
+cat > "$py/Dockerfile" <<'EOF'
+FROM --platform=linux/amd64 python:3.15.2-slim AS build
+FROM build
+FROM python:3.15-slim
+FROM postgres
+FROM node:22-alpine
+FROM ghcr.io/x/y@sha256:abc123
+FROM scratch
+EOF
+printf 'services:\n  db:\n    image: "postgres:17.2"\n  cache:\n    image: redis:latest\n  app:\n    image: registry.example:5000/app:1.2.3\n' > "$py/compose.yaml"
+printf '{"dependencies": {"react": "^18.3.1", "lodash": "4.17.21"}, "devDependencies": {"vite": "~6.0.0"}}\n' > "$py/package.json"
+pins=$(bash "$scripts/pin-check.sh" py)
+pin() { grep -qxF -- "py${tab}$1" <<<"$pins" && echo yes || echo no; }
+check "requirements: exact" yes "$(pin "requirements.txt${tab}ruff${tab}0.17.6${tab}exact")"
+check "requirements: range" yes "$(pin "requirements.txt${tab}requests${tab}>=2.31${tab}not exact")"
+check "requirements: no version" yes "$(pin "requirements.txt${tab}flask${tab}-${tab}not exact")"
+check "requirements: extras and markers" yes "$(pin "requirements.txt${tab}uvicorn${tab}0.34.0${tab}exact")"
+check "requirements: includes and comments skipped" 4 "$(grep -c "${tab}requirements.txt${tab}" <<<"$pins")"
+check "pyproject: exact" yes "$(pin "pyproject.toml${tab}httpx${tab}0.28.1${tab}exact")"
+check "pyproject: range" yes "$(pin "pyproject.toml${tab}pydantic${tab}>=2${tab}not exact")"
+check "pyproject: optional dependencies" yes "$(pin "pyproject.toml${tab}pytest${tab}8.3.4${tab}exact")"
+check "pyproject: other lists skipped" 3 "$(grep -c "${tab}pyproject.toml${tab}" <<<"$pins")"
+check "Dockerfile: exact tag, with platform and stage" yes "$(pin "Dockerfile${tab}python${tab}3.15.2-slim${tab}exact")"
+check "Dockerfile: moving tag" yes "$(pin "Dockerfile${tab}python${tab}3.15-slim${tab}not exact")"
+check "Dockerfile: no tag" yes "$(pin "Dockerfile${tab}postgres${tab}-${tab}not exact")"
+check "Dockerfile: major only" yes "$(pin "Dockerfile${tab}node${tab}22-alpine${tab}not exact")"
+check "Dockerfile: digest is exact" yes "$(pin "Dockerfile${tab}ghcr.io/x/y${tab}sha256:abc123${tab}exact")"
+check "Dockerfile: stages and scratch skipped" 5 "$(grep -c "${tab}Dockerfile${tab}" <<<"$pins")"
+check "compose: quoted, two numbers counts as not exact" yes "$(pin "compose.yaml${tab}postgres${tab}17.2${tab}not exact")"
+check "compose: latest" yes "$(pin "compose.yaml${tab}redis${tab}latest${tab}not exact")"
+check "compose: registry port is not a tag" yes "$(pin "compose.yaml${tab}registry.example:5000/app${tab}1.2.3${tab}exact")"
+check "package.json: caret range" yes "$(pin "package.json${tab}react${tab}^18.3.1${tab}not exact")"
+check "package.json: exact" yes "$(pin "package.json${tab}lodash${tab}4.17.21${tab}exact")"
+check "package.json: dev dependencies" yes "$(pin "package.json${tab}vite${tab}~6.0.0${tab}not exact")"
+
+echo "== release-lookup.sh"
+fixtures="$sandbox/fixtures"
+mkdir -p "$fixtures"
+echo '{"info": {"version": "0.17.6"}, "releases": {"0.17.6": [{"upload_time_iso_8601": "2026-11-19T10:00:00.000Z"}]}}' > "$fixtures/pypi-ruff.json"
+echo '{"dist-tags": {"latest": "19.1.0"}, "time": {"19.1.0": "2026-10-01T08:00:00.000Z"}}' > "$fixtures/npm-react.json"
+echo '{"dist-tags": {"latest": "24.0.1"}, "time": {"24.0.1": "2026-11-02T08:00:00.000Z"}}' > "$fixtures/npm-_types_node.json"
+echo '{"tag_name": "v0.17.6", "published_at": "2026-11-19T12:00:00Z", "prerelease": false, "draft": false}' > "$fixtures/github-astral-sh_ruff.json"
+echo '{"tag_name": "v1.0.0-rc1", "published_at": "2026-11-19T12:00:00Z", "prerelease": true, "draft": false}' > "$fixtures/github-x_beta.json"
+lookup() { RELEASE_LOOKUP_FIXTURES="$fixtures" bash "$scripts/release-lookup.sh" "$@"; }
+check "pypi: version and date" "0.17.6${tab}2026-11-19" "$(lookup pypi ruff)"
+check "npm: version and date" "19.1.0${tab}2026-10-01" "$(lookup npm react)"
+check "npm: scoped package" "24.0.1${tab}2026-11-02" "$(lookup npm @types/node)"
+check "github: release, v dropped" "0.17.6${tab}2026-11-19" "$(lookup github astral-sh/ruff)"
+check "github: prerelease is not stable" "not found" "$(lookup github x/beta | cut -d: -f1)"
+check "unknown package: not found" "not found" "$(lookup pypi nothing-here | cut -d: -f1)"
+check "not found exits 1" 1 "$(lookup pypi nothing-here >/dev/null; echo $?)"
+check "unknown registry: not found" "not found" "$(lookup dockerhub python | cut -d: -f1)"
+check "odd package name: not found" "not found" "$(lookup pypi '../../etc' | cut -d: -f1)"
 
 echo
 echo "Passed: $passed  Failed: $failed"
