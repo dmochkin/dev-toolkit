@@ -9,7 +9,7 @@ reused: a changed decision keeps its id, and the id of a removed one is retired 
 new decision goes at the end and takes the next free id. The master copy in dev-toolkit
 always wins; projects get it as a plain copy.
 
-Next free id: UD-06
+Next free id: UD-11
 
 ## UD-01. Budget: zero spend
 
@@ -62,3 +62,60 @@ Containers run as a non-root user.
   the container. It costs about two lines in the `Dockerfile`.
 - Source: Docker's build best practices, "USER"
   (https://docs.docker.com/build/building/best-practices/).
+
+## UD-06. Rules are distributed by plain overwrite
+
+The manager overwrites each project's `.agent/rules/` with dev-toolkit's copy. Local
+additions in a project are dropped, never merged.
+
+- Every rule has a stable id (`CS-05`, `UD-02`) that never changes and is never reused, so
+  a rule is cited the same way everywhere.
+- A project that needs a rule proposes it in the daily review; the user decides, and the
+  rule then lives in dev-toolkit for every project.
+- Decided: 2026-12-02 (review finding M5).
+- Reason: one master copy cannot drift. A merge has to guess which copy wins, and a guess
+  is an assumption.
+
+## UD-07. Spec check by requirement ids
+
+Each requirement in `docs/prd.md` has an id (`R-01`), and the tests that check it carry the
+id in their name. The orchestrator maps the tests to the PRD with
+`scripts/requirement-tests.sh` and checks that they test what the requirement says.
+
+- No third agent reads the PRD and the code to compare them.
+- Decided: 2026-12-02 (review finding L3).
+- Reasons: a missing test shows up by id, without a model's judgment; and a third agent
+  would cost usage on every task.
+
+## UD-08. The weekly subscription check may stop all work
+
+The manager's weekly subscription check keeps the power to write `management/STOP.md`,
+which stops automated work in every project until the user removes it.
+
+- The order stays: write the finding to its file, notify the user, and write `STOP.md`
+  last, so the user always knows why work stopped.
+- Decided: 2026-12-02 (review finding Z1).
+- Reason: a change in the subscription can cost money (UD-01). Stopping first and asking
+  costs only time.
+
+## UD-09. The kit runs on macOS and Linux
+
+The agent kit, its hooks, the project template and the manager's scripts work on macOS and
+on Linux, and all tests run on Linux in CI.
+
+- Scripts use only commands that work on both: no BSD-only `date` or `sed -i ''`, and
+  macOS-only commands (`osascript`) behind a platform check.
+- Windows is a future improvement, not supported today.
+- Decided: 2026-12-02.
+- Reasons: the kit must be able to move to Linux, and CI runners are Linux.
+
+## UD-10. Branch protection is always on for main
+
+Every repository has branch protection on `main`: changes land only through a pull request
+the user merges on GitHub.
+
+- Reviews do not raise a missing branch protection as a risk; it is always on.
+- A local check that refuses changes to `main` is optional. The kit's hooks refuse the
+  common ways; branch protection is the guarantee.
+- Decided: 2026-12-02.
+- Reason: GitHub enforces it for every client, which no local check can do.

@@ -87,6 +87,14 @@ for rules_file in "$repo/rules/coding-style.md" "$repo/rules/user-decisions.md";
   reused=$(comm -12 <(sort <<<"$deleted_ids") <(sort <<<"$ids"))
   check "$name: no deleted id is reused" "" "$reused"
 done
+decisions="$repo/rules/user-decisions.md"
+for decision in "UD-06. Rules are distributed by plain overwrite" "UD-07. Spec check by requirement ids" \
+                "UD-08. The weekly subscription check may stop all work" "UD-09. The kit runs on macOS and Linux" \
+                "UD-10. Branch protection is always on for main"; do
+  check "decision recorded: $decision" yes "$(grep -qF "## $decision" "$decisions" && echo yes || echo no)"
+done
+check "every 2026-12-02 decision has a reason" 5 "$(awk '/^## UD-(06|07|08|09|10)\./ { id = $2 } id && /^- Reasons?:/ { n++; id = "" } END { print n }' "$decisions")"
+check "Windows is recorded as a future improvement" yes "$(grep -q 'Windows is a future improvement' "$decisions" && echo yes || echo no)"
 check "discarded list is keyed by id" yes "$(grep -q '^| Id | Date and time | File | Old wording | New wording |' "$discarded" && echo yes || echo no)"
 check "re-proposals are a set of rows" yes "$(grep -q '^| Id | Project | Source date |' "$discarded" && echo yes || echo no)"
 check "skill distributes by plain overwrite" yes "$(skill_section 2.5 | tr -s ' \n' '  ' | grep -q 'A plain overwrite, never a merge' && echo yes || echo no)"
