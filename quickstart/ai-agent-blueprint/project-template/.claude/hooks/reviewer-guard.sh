@@ -2,7 +2,8 @@
 # PreToolUse hook that runs only inside the reviewer agents (set in their frontmatter).
 #
 # The reviewer must judge the code from the code alone, so it may not read:
-#   docs/ (PRD, design, runbook), .agent/ (plans, questions, tasks), .claude/, README, CLAUDE.md,
+#   docs/ (PRD, design, runbook), .agent/ (plans, questions, tasks) except .agent/rules/,
+#   .claude/, README, CLAUDE.md,
 #   git history or commit messages.
 
 hook_input=$(cat)
@@ -29,6 +30,8 @@ relative_path() {
 
 is_forbidden_path() {
   case "$(relative_path "$1")" in
+    .agent/rules/*)
+      return 1 ;;
     docs|docs/*|.agent|.agent/*|.claude|.claude/*|.git|.git/*|README*|CLAUDE.md|*/CLAUDE.md|*/README*)
       return 0 ;;
   esac

@@ -16,7 +16,8 @@ and branch, tools installed, access to anything the task needs. Do not build. Re
 missing as questions.
 
 ## Building
-1. Read the task, the design sections it points to, and the answered questions.
+1. Read the task, the design sections it points to, the answered questions, and the
+   rules in `.agent/rules/`.
 2. Anything unclear or missing: do NOT assume. Write a question (see below) and continue only
    with the parts that do not depend on it. If nothing can continue, stop and report.
 3. Write the code AND its tests. Tests are part of the task, not an extra.

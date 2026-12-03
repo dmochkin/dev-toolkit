@@ -11,6 +11,13 @@
 
 source "$HOME/.claude/agent-kit/lib/common.sh"
 
+# The dev-toolkit manager writes this file when something moved outside the subscription.
+# Every tool call in every session is refused until the user deletes it.
+stop_file="$HOME/Developer/dev-toolkit/management/STOP.md"
+if [ -f "$stop_file" ]; then
+  deny_tool_call "Agent kit: all work is stopped: $stop_file exists. Tell the user to read it. Only the user deletes it."
+fi
+
 project_uses_agent_kit || exit 0
 
 hook_input=$(cat)
