@@ -62,14 +62,14 @@ esac
 # instructions, the agents, the skills and the project rules. The review diff leaves them
 # out, so an agent that changed them would weaken the reviewer unseen. The user edits them.
 case "$real_path" in
-  "$real_project"/.claude/hooks/*|"$real_project"/.claude/agents/*|"$real_project"/.claude/skills/*|"$real_project"/CLAUDE.md)
-    deny_tool_call "Agent kit: the project's .claude/hooks/, .claude/agents/, .claude/skills/ and CLAUDE.md are the kit's own files. Agents may not change them; the user does. Propose the change in the daily review." ;;
+  "$real_project"/.claude/hooks/*|"$real_project"/.claude/agents/*|"$real_project"/.claude/skills/*|"$real_project"/.claude/commands/*|"$real_project"/CLAUDE.md|"$real_project"/.mcp.json)
+    deny_tool_call "Agent kit: the project's .claude/hooks/, agents/, skills/, commands/, .mcp.json and CLAUDE.md are the kit's own files. Agents may not change them; the user does. Propose the change in the daily review." ;;
 esac
 
 # --- Kit projects: the files that check the code. Skipping the pre-commit hook gains
 # nothing when CI runs them again, unless they are weakened; so the user approves each change.
 case "$real_path" in
-  "$real_project"/scripts/check.sh|"$real_project"/scripts/scan-secrets.sh|"$real_project"/scripts/requirement-tests.sh|"$real_project"/scripts/check-branch-protection.sh|"$real_project"/.github/workflows/*)
+  "$real_project"/scripts/check.sh|"$real_project"/scripts/scan-secrets.sh|"$real_project"/scripts/requirement-tests.sh|"$real_project"/scripts/check-branch-protection.sh|"$real_project"/scripts/review-diff.sh|"$real_project"/.github/workflows/*)
     ask_user_first "Agent kit: this changes a file that checks the code (${real_path#"$real_project"/}). Approve only if you expect this change." ;;
 esac
 

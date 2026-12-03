@@ -294,7 +294,9 @@ until the user approves it.
   usage that paused projects wait for at night. A project that resumed at night may still
   be working; both stay under the kit's usage gate.
 - The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
-  Each scheduled task the user sets up passes one of them.
+  The scheduled tasks' prompts are exactly `/manager daily` and `/manager weekly`, nothing
+  else. The manager's guard is loaded by the skill, so it runs only once the skill is
+  invoked; a prompt that does not invoke the skill would run with no guard.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
   work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
@@ -330,18 +332,29 @@ until the user approves it.
 
 The manager is the one agent that reaches outside its own folder, so its reach is enforced
 by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill and the
-`manager-opus` agent load it in their frontmatter, so it runs only while the manager works;
-the kit's global guards run as well.
+`manager-opus` agent load it in their frontmatter; the kit's global guards run as well.
 
+- A skill's hooks start when the skill is invoked and stay until the session ends. So the
+  scheduled prompts invoke the skill directly (above), and the skill's first step checks
+  that the guard is active: it runs `uname -s`, which only the guard refuses, and stops if
+  the command runs. A session where you ran `/manager` yourself stays under the guard until
+  it ends: start a new session for other work.
 - File writes: only `rules/`, `management/` and `quickstart/stack-templates/` in dev-toolkit,
-  and `.agent/rules/` or `.agent/rules-incoming/` in a project. Paths are resolved first
+  and `.agent/rules-incoming/` in a project (never `.agent/rules/`: rules reach it only
+  through the project's `take-rules.sh`). Paths are resolved first
   (`..` and symlinks), so they cannot be dressed up. In `management/recommendations/`, only
   this run's files, the ones named with today's date: earlier files are the user's record.
 - Bash: an allow-list. Reading commands (`ls`, `cat`, `grep`, `find` without `-exec` or
-  `-delete`, ...), safe git commands (status, log, show, diff, add, commit, checkout,
-  listing branches, `pull --ff-only`, fetch without a refspec), and the scripts in
-  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables.
-- Other tools: reading, searching, web search, the usage tool, and the `manager-opus` agent.
+  `-delete`, `sort` and `uniq` without an output file, ...), safe git commands (status, log,
+  show, diff, add, commit without `--amend`, checkout or switch to an existing branch,
+  listing branches, `pull --ff-only`, a plain fetch), and the scripts in
+  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables,
+  no quoted options.
+- git works on dev-toolkit only: `-C` must name it, `cd` stays inside it, and git is refused
+  when the session's folder is elsewhere. Options that run a program or write a file
+  (`--upload-pack`, `--exec`, `--output`, `--ext-diff`) are refused on every command.
+- Other tools: reading, searching, web search, the usage tool, the task list, questions to
+  the user, and the `manager-opus` agent.
   Scheduled tasks, other agents and every other tool are refused.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
@@ -534,20 +547,35 @@ These kit changes came from this design. All of them are in the kit and covered 
   - `file-guard.sh` compares real paths (links followed, `..` gone), so
     `~/.claude/../.claude/agent-kit` is still the kit.
 - In a kit project, a change to `scripts/check.sh`, `scripts/scan-secrets.sh`,
-  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh` or
-  `.github/workflows/` needs the user's yes, from both
-  guards, because a weaker check is the one way left to get bad code past CI.
+  `scripts/requirement-tests.sh`, `scripts/check-branch-protection.sh`,
+  `scripts/review-diff.sh` or `.github/workflows/` needs the user's yes, from both guards,
+  because a weaker check is the one way left to get bad code past CI. `review-diff.sh` is
+  one of them because it decides what the reviewer sees. Applying a patch (`patch`,
+  `git apply`) asks too, since a patch can change any file.
+- The kit's own files in a project (`.claude/hooks/`, `agents/`, `skills/`, `commands/`,
+  `.mcp.json`, `CLAUDE.md`) are refused to agents, also through `git restore` or
+  `git checkout <commit> -- <file>`.
+- The usage gate resolves a path before it lets a file in `.agent/` through while paused or
+  over the hard stop, so `.agent/../src/app.py` is not taken for one.
+- The reviewer guard resolves every Read, Grep and Glob path (`..`, double slashes,
+  symlinks) and refuses one outside the project; a Glob pattern or Grep file filter may not
+  hold `..` or an absolute path.
 - `bash-guard.sh` also refuses: `git` and `gh` called by a path, git options with separate
   values (`--work-tree . push`), aliases, remote and push URL changes, `gh repo`
   create/fork/edit/delete, `gh gist`, `gh release` changes, writing `gh api` calls, any
   `core.hooksPath` or `GIT_CONFIG_*` setting, any `.githooks` path, `.env` files with any
   suffix (but `.example`, `.sample`, `.template`) and globs that match them, recursive greps
-  of the project root or home, reading the environment (`printenv`, a bare `env`), and any
+  of the project root or home (`git grep` reads only tracked files and is fine), `rg` with
+  its ignore rules off (`-u`, `--no-ignore`, `--hidden`), reading the environment
+  (`printenv`, a bare `env`), and any
   writer in a command that names `~/.claude`, the kit or a settings file. It asks before a
-  download is run in the same command, and refuses one run straight in a shell.
+  download is run in the same command, and refuses one run straight in a shell. It asks
+  before `docker pull`, which CS-20 counts as an install.
 - It allows a commit message that contains `-n`, a search for a key's name
   (`grep -rn OPENAI_API_KEY src/`; only setting or reading a key's value is refused), and the
   word `profiles` (only the macOS `profiles` command with a subcommand or flag is refused).
+  System commands count only where a command starts, so `grep -n passwd src/auth.py` is
+  fine.
 - The kit runs on macOS and Linux (UD-09): notifications use `osascript` on macOS and
   `notify-send` on Linux when it is there, and the hooks refuse Linux system commands
   (`systemctl`, `crontab`, firewalls) and ask before `apt`, `dnf`, `snap` and other

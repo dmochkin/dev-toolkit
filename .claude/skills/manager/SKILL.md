@@ -51,6 +51,10 @@ them, and keep your own judgement for collecting and wording proposals and for q
 
 ## 1. Before anything
 
+0. Check that the guard is active: run `uname -s`. The manager guard must refuse it. If it
+   runs, the guard is not loaded (the skill was not invoked by `/manager daily` or
+   `/manager weekly`): do nothing else, and tell the user the run stopped because its guard
+   is missing.
 1. If `management/STOP.md` exists, stop. Tell the user it is there and why. Only the user
    deletes it.
 2. Call `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch first), then run

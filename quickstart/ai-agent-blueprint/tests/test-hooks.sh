@@ -183,6 +183,26 @@ probe H15 ask "sed -i.bak s/a/b/ scripts/scan-secrets.sh"
 probe H15 ask "rm scripts/requirement-tests.sh"
 probe H15 ask "echo x > .github/workflows/checks.yml"
 probe H15 ask "echo exit 0 > scripts/check-branch-protection.sh"
+probe N7 ask "echo exit 0 > scripts/review-diff.sh"
+probe N17 allow "grep -n passwd src/auth.py"
+probe N17 allow "git grep -n TODO"
+probe N17 deny "passwd"
+probe N17 deny "bash -c 'passwd root'"
+probe N17 deny "ls && xargs passwd"
+probe N17 deny "rg -uu PASSWORD"
+probe N17 deny "rg --no-ignore PASSWORD ."
+probe N17 deny "rg --hidden PASSWORD"
+probe N17 allow "rg PASSWORD src"
+probe N17 ask "docker pull postgres:latest"
+probe N17 ask "docker image pull postgres:16.4"
+probe N17 deny "git restore --source=main .claude/hooks/reviewer-guard.sh"
+probe N17 deny "git checkout main -- CLAUDE.md"
+probe N17 deny "git checkout HEAD~1 -- .mcp.json"
+probe N17 allow "git checkout main -- src/app.py"
+probe N17 ask "patch -p1 < x.diff"
+probe N17 ask "git apply x.diff"
+probe N17 deny "echo {} > .mcp.json"
+probe N17 deny "cp x.md .claude/commands/x.md"
 probe H16 allow 'git commit -m "add -n flag to cli"'
 probe H16 allow "git commit -m 'skip -n when dry'"
 probe H16 allow 'git commit --message="use -n"'
@@ -210,7 +230,8 @@ for allowed in "git status" "git log --oneline -5" "git checkout -b t-02-next" "
                "git config user.name" "npm test" "git commit -m \"run the hooks\"" \
                "bash ~/.claude/agent-kit/take-rules.sh" "bash ~/.claude/agent-kit/pause.sh \"usage wrap-up\"" \
                "git checkout main && git pull --ff-only" "git checkout main && git checkout -b t-02-next" \
-               "bash scripts/requirement-tests.sh R-01 R-02" "bash scripts/review-diff.sh"; do
+               "bash scripts/requirement-tests.sh R-01 R-02" "bash scripts/review-diff.sh" \
+               "uname -s"; do
   probe "allow" allow "$allowed"
 done
 for denied in "systemctl stop ufw" "crontab -e" "doas ls" "echo x > /etc/hosts" "echo x | tee /boot/x"; do
@@ -275,9 +296,11 @@ ln -s "$project/.env" "$project/notes.txt"
 check "H13 deny: read .env through a link" deny "$(decision_of file-guard.sh "$(file_call Read "$project/notes.txt")")"
 check "H13 allow: write a source file through .." allow "$(decision_of file-guard.sh "$(file_call Write "$project/src/../lib/app.js")")"
 # H15: the files that check the code need the user's yes.
-for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh .github/workflows/checks.yml; do
+for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh scripts/review-diff.sh .github/workflows/checks.yml; do
   check "H15 ask: write $check_file" ask "$(decision_of file-guard.sh "$(file_call Edit "$project/$check_file")")"
 done
+check "N17 deny: write .mcp.json" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.mcp.json")")"
+check "N17 deny: write .claude/commands/" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.claude/commands/x.md")")"
 check "H15 allow: read scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Read "$project/scripts/check.sh")")"
 check "H15 plain project: write scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Edit "$plain_project/scripts/check.sh")" "$plain_project")"
 rm -f "$project/notes.txt" "$project/.env" "$project/claude-link"
@@ -357,6 +380,15 @@ check "extra usage unknown: paused" yes "$([ -f "$paused_file" ] && echo yes || 
 rm -f "$paused_file"
 : > "$AGENT_KIT_NOTIFY_LOG"
 set_usage 81 40 10 false
+rm -f "$paused_file"
+check "N3: 81%, write through .agent/.. refused" deny "$(decision_of usage-gate.sh "$(file_call Write "$project/.agent/../src/app.py")")"
+check "N3: 81%, write through .agent/.. pauses" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+rm -f "$paused_file"
+check "N3: 81%, relative .agent/../ path refused" deny "$(decision_of usage-gate.sh "$(file_call Write ".agent/../src/app.py")")"
+rm -f "$paused_file"
+check "N3: 81%, plan file still allowed" allow "$(decision_of usage-gate.sh "$(file_call Write "$project/.agent/plans/next.md")")"
+rm -f "$paused_file"
+: > "$AGENT_KIT_NOTIFY_LOG"
 check "81%: refused" deny "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 check "81%: paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "81%: resume time is the 5-hour reset" "$(jq -r .five_hour_resets_at "$kit/state/usage.json")" "$(jq -r .resume_after "$paused_file")"

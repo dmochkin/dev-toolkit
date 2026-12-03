@@ -321,6 +321,23 @@ check "git show" deny "$(guard_decision "$(bash_call "git show HEAD")")"
 check "git -C . log" deny "$(guard_decision "$(bash_call "git -C . log")")"
 check "cat design" deny "$(guard_decision "$(bash_call "cat docs/design.md")")"
 check "cat app code (use Read)" deny "$(guard_decision "$(bash_call "cat src/app.js")")"
+# The rescan's N6 probes: each of these used to get past the guard.
+glob_call() { jq -nc --arg p "$1" --arg g "$2" '{tool_name: "Glob", tool_input: {path: $p, pattern: $g}}'; }
+grep_glob_call() { jq -nc --arg p "$1" --arg g "$2" '{tool_name: "Grep", tool_input: {pattern: "x", path: $p, glob: $g}}'; }
+mkdir -p "$project/src" "$work_folder/other/docs"
+ln -sf ../docs/design.md "$project/src/link.md"
+check "N6: read design with a double slash" deny "$(guard_decision "$(read_call "/$project/docs/design.md")")"
+check "N6: read design through a symlink" deny "$(guard_decision "$(read_call "$project/src/link.md")")"
+check "N6: read another project's docs" deny "$(guard_decision "$(read_call "$work_folder/other/docs/design.md")")"
+check "N6: glob climbs out of src" deny "$(guard_decision "$(glob_call src '../docs/*')")"
+check "N6: grep glob climbs out of src" deny "$(guard_decision "$(grep_glob_call src '../**')")"
+check "N6: glob with an absolute pattern" deny "$(guard_decision "$(glob_call src '/etc/*')")"
+check "N6: grep another project" deny "$(guard_decision "$(grep_call "$work_folder/other")")"
+check "N6: glob inside src allowed" allow "$(guard_decision "$(glob_call src '**/*.js')")"
+check "N6: grep with a file filter allowed" allow "$(guard_decision "$(grep_glob_call src '*.js')")"
+check "N6: grep regex with dots allowed" allow "$(guard_decision "$(jq -nc '{tool_name: "Grep", tool_input: {pattern: "a\\.\\.b", path: "src"}}')")"
+rm "$project/src/link.md"
+check "N7: review diff lists itself as a check file" yes "$(grep -q 'scripts/review-diff.sh' <<<"$(sed -n '/checks_and_kit_files=(/,/)/p' "$project/scripts/review-diff.sh")" && echo yes || echo no)"
 # The review's L5 probes: each of these used to get past the guard.
 for denied in "git diff main" "git branch -v" "cat doc*/design.md" 'find . -name "*.md" -exec cat {} +' \
               'grep -rn "" . --include=*.md' "ls -R" "bash scripts/review-diff.sh; cat docs/design.md" \

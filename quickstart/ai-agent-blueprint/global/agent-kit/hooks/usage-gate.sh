@@ -33,7 +33,6 @@ hook_input=$(cat)
 tool_name=$(jq -r '.tool_name // ""' <<<"$hook_input")
 file_path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$hook_input")
 command_text=$(jq -r '.tool_input.command // ""' <<<"$hook_input")
-agent_folder="$CLAUDE_PROJECT_DIR/.agent/"
 
 # These stay allowed even while paused: reading usage, loading tools, setting a wake-up,
 # writing the plan and questions in .agent/, and the pause script itself.
@@ -41,7 +40,11 @@ case "$tool_name" in
   "$USAGE_TOOL_NAME"|ToolSearch|ScheduleWakeup|CronCreate|CronList|CronDelete)
     exit 0 ;;
   Read|Write|Edit|MultiEdit)
-    case "$file_path" in "$agent_folder"*) exit 0 ;; esac ;;
+    # Resolved first, so .agent/../src/app.py is not taken for a file in .agent/.
+    real_agent_folder="$(resolve_path "$CLAUDE_PROJECT_DIR/.agent" /)/"
+    if [ -n "$file_path" ]; then
+      case "$(resolve_path "$file_path" "$CLAUDE_PROJECT_DIR")" in "$real_agent_folder"*) exit 0 ;; esac
+    fi ;;
   Bash)
     [ "$command_text" = "bash ~/.claude/agent-kit/pause.sh" ] && exit 0
     case "$command_text" in "bash ~/.claude/agent-kit/pause.sh "*) exit 0 ;; esac ;;

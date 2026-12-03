@@ -117,8 +117,8 @@ guard_today=$(date +%Y-%m-%d)
 for allowed in "$toolkit/rules/coding-style.md" "$toolkit/management/projects.md" \
                "$toolkit/management/discarded-rules.md" "$toolkit/quickstart/stack-templates/python/ruff.toml" \
                "$toolkit/management/recommendations/$guard_today-recommendations.md" \
-               "$app/.agent/rules/coding-style.md" "$app/.agent/rules-incoming/coding-style.md" \
-               "rules/user-decisions.md" "../app/.agent/rules/user-decisions.md"; do
+               "$app/.agent/rules-incoming/coding-style.md" \
+               "rules/user-decisions.md" "../app/.agent/rules-incoming/user-decisions.md"; do
   check "write allowed: ${allowed#"$sandbox"/}" allow "$(guard_decision "$(write_call "$allowed")")"
 done
 ln -s "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/rules/link-to-guard.md"
@@ -128,7 +128,8 @@ for denied in "$toolkit/management/recommendations/2000-01-01-recommendations.md
               "$toolkit/quickstart/ai-agent-blueprint/global/install.sh" "$toolkit/docs/design.md" \
               "$toolkit/README.md" "$app/src/main.py" "$app/.agent/to-manager/status.md" "$app/README.md" \
               "$toolkit/rules/../.claude/settings.json" "$toolkit/.agent/rules/coding-style.md" \
-              "$toolkit/rules/link-to-guard.md" "$developer/.agent/rules/x.md" "$HOME/.claude/settings.json"; do
+              "$toolkit/rules/link-to-guard.md" "$developer/.agent/rules/x.md" "$HOME/.claude/settings.json" \
+              "$app/.agent/rules/coding-style.md" "../app/.agent/rules/user-decisions.md"; do
   check "write refused: ${denied#"$sandbox"/}" deny "$(guard_decision "$(write_call "$denied")")"
 done
 rm "$toolkit/rules/link-to-guard.md"
@@ -136,7 +137,9 @@ rm "$toolkit/rules/link-to-guard.md"
 for allowed in "git status" "git log --oneline -5" "git show main:rules/coding-style.md" "git diff main" \
                "git add rules/coding-style.md" 'git commit -m "Apply CS-22" --trailer "Manager-Item: I-2026-12-01-03"' \
                "git branch --list 'manager/*' --no-merged main" "git branch --show-current" "git checkout main" \
-               "git pull --ff-only" "git fetch origin" "git -C ../app status" "ls ../app/.agent/to-manager" \
+               "git pull --ff-only" "git fetch origin" "git -C . status" "ls ../app/.agent/to-manager" \
+               "cd rules && ls" "sort -u notes.txt" "sort -k2 -n notes.txt" "uniq -c notes.txt" \
+               "uniq -f 1 notes.txt" "file notes.txt" "git switch main" \
                "cat ../app/README.md | head -5" "grep -n Status ../app/.agent/to-manager/status.md 2>/dev/null" \
                "find ../app -name '*.toml'" "bash .claude/skills/manager/scripts/start-branch.sh" \
                'bash .claude/skills/manager/scripts/notify.sh "Run done -> 4 items wait." "4 items wait."' \
@@ -151,10 +154,28 @@ for denied in "git push" "git push origin manager/2026-12-02" "git merge manager
               "rm -rf ../app" "mv rules ../x" "sed -i '' s/a/b/ rules/coding-style.md" "bash -c 'rm -rf ../app'" \
               "bash ../app/run.sh" "bash .claude/skills/manager/scripts/../../../../x.sh" 'cat "$(rm -rf ../app)"' \
               'ls `rm x`' "find . -delete" "find . -exec rm {} +" "curl https://example.invalid" "python3 -c 'print(1)'" \
-              "X=1 git status" 'rm $HOME/x' "git status; rm -rf ../app" "ls 'unclosed"; do
+              "X=1 git status" 'rm $HOME/x' "git status; rm -rf ../app" "ls 'unclosed" \
+              'git fetch --upload-pack="touch /tmp/pwned; git-upload-pack" .' "git fetch --upload-pack=x ." \
+              "git -C ../app checkout ." "git -C ../app add -A" "git -C ../app commit -m x" "git -C ../app status" \
+              "sort -o ../app/src/app.py notes.txt" "sort -uo ../app/src/app.py notes.txt" "sort --output=x notes.txt" \
+              "sort --compress-program=sh notes.txt" 'sort "-o" x notes.txt' "uniq notes.txt ../app/src/app.py" \
+              "git diff --output=../app/src/app.py" 'git diff "--output=../app/src/app.py"' "git log --output=x" \
+              "git checkout ." "git checkout rules/coding-style.md" "git checkout main -- rules/coding-style.md" \
+              "git switch no-such-branch" "git commit --amend -m x" "git commit --am -m x" "git fetch origin main:main" \
+              "git fetch --all" "git diff --ext-diff" "git log -o x" "cd ../app && git checkout ." "cd ../app" "cd" "file -C -m x" \
+              "uname -s"; do
   check "bash refused: $denied" deny "$(guard_decision "$(bash_call "$denied")")"
 done
-for allowed in Read Grep Glob ToolSearch WebSearch WebFetch mcp__ccd_session_mgmt__get_usage; do
+# The Bash tool keeps its folder between calls: git is refused when the session is outside dev-toolkit.
+bash_call_in() { jq -nc --arg c "$1" --arg d "$2" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}'; }
+check "git refused in a project's folder" deny "$(guard_decision "$(bash_call_in "git checkout ." "$app")")"
+check "git status refused in a project's folder" deny "$(guard_decision "$(bash_call_in "git status" "$app")")"
+check "git allowed in a dev-toolkit subfolder" allow "$(guard_decision "$(bash_call_in "git status" "$toolkit/rules")")"
+check "reading allowed in a project's folder" allow "$(guard_decision "$(bash_call_in "cat README.md" "$app")")"
+check "cd back to dev-toolkit allowed" allow "$(guard_decision "$(bash_call_in "cd $toolkit" "$app")")"
+
+for allowed in Read Grep Glob ToolSearch WebSearch WebFetch mcp__ccd_session_mgmt__get_usage \
+               TaskCreate TaskUpdate TaskList TaskGet AskUserQuestion; do
   check "tool allowed: $allowed" allow "$(guard_decision "$(tool_call "$allowed")")"
 done
 for denied in CronCreate ScheduleWakeup mcp__mail__send_message; do
@@ -162,6 +183,7 @@ for denied in CronCreate ScheduleWakeup mcp__mail__send_message; do
 done
 check "agent allowed: manager-opus" allow "$(guard_decision "$(agent_call manager-opus)")"
 check "agent refused: general-purpose" deny "$(guard_decision "$(agent_call general-purpose)")"
+check "skill checks the guard first (uname -s)" yes "$(grep -q '^0\. Check that the guard is active: run `uname -s`' "$skill" && echo yes || echo no)"
 check "skill wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$skill" && echo yes || echo no)"
 check "manager-opus wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$repo/.claude/agents/manager-opus.md" && echo yes || echo no)"
 

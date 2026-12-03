@@ -5,9 +5,10 @@
 # The manager is the one agent that reaches outside its own folder, so its reach is
 # enforced here, not only written in its skill:
 #   - files: writes only to dev-toolkit's rules/, management/ and quickstart/stack-templates/,
-#     and to each project's .agent/rules/ and .agent/rules-incoming/;
+#     and to each project's .agent/rules-incoming/ (never .agent/rules/ directly);
 #     in management/recommendations/, only to this run's files (named with today's date);
-#   - Bash: an allow-list of reading commands, safe git commands and the manager's scripts;
+#   - Bash: an allow-list of reading commands, safe git commands on dev-toolkit only, and the
+#     manager's scripts; no option that runs a program or writes a file;
 #   - other tools: an allow-list.
 
 hook_input=$(cat)
@@ -61,6 +62,8 @@ resolve_path() {
 }
 
 toolkit_dir=$(resolve_path "${CLAUDE_PROJECT_DIR:-$(pwd)}" /)
+session_cwd=$(jq -r '.cwd // ""' <<<"$hook_input")
+[ -n "$session_cwd" ] || session_cwd="$toolkit_dir"
 developer_dir=$(dirname "$toolkit_dir")
 today=$(date +%Y-%m-%d)
 scripts_folder='.claude/skills/manager/scripts'
@@ -84,39 +87,61 @@ check_file_write() {
       inside="${relative#*/}"
       if [ "$project" != "$(basename "$toolkit_dir")" ] && [ "$inside" != "$relative" ]; then
         case "$inside" in
-          .agent/rules/*|.agent/rules-incoming/*) return 0 ;;
+          .agent/rules-incoming/*) return 0 ;;
         esac
       fi ;;
   esac
-  refuse "the manager writes only rules/, management/ and quickstart/stack-templates/ in dev-toolkit, and .agent/rules/ or .agent/rules-incoming/ in a project. Refused: $target"
+  refuse "the manager writes only rules/, management/ and quickstart/stack-templates/ in dev-toolkit, and .agent/rules-incoming/ in a project (rules reach .agent/rules/ only through take-rules.sh). Refused: $target"
+}
+
+# Succeeds when a path, relative to the session's folder, is dev-toolkit or inside it.
+inside_toolkit() {
+  local target
+  target=$(resolve_path "$1" "$session_cwd") || return 1
+  case "$target" in "$toolkit_dir"|"$toolkit_dir"/*) return 0 ;; esac
+  return 1
+}
+
+# Succeeds when a word names an existing local branch of dev-toolkit.
+is_branch() {
+  case "$1" in ''|-*|*..*) return 1 ;; esac
+  git -C "$toolkit_dir" show-ref --verify --quiet "refs/heads/$1"
 }
 
 # Succeeds when one git command (its words, without "git") is on the allow-list.
+# git works only on dev-toolkit: -C must name it, and the session must be inside it.
 git_words_allowed() {
   local -a words options
   words=("$@")
+  inside_toolkit . || return 1
   while [ "${words[0]:-}" = "-C" ]; do
+    inside_toolkit "${words[1]:-}" || return 1
     words=("${words[@]:2}")
   done
   local subcommand="${words[0]:-}" word
   options=("${words[@]:1}")
+  for word in "${options[@]}"; do
+    case "$word" in
+      # These run a program or write a file wherever they point.
+      --upload-pack*|--receive-pack*|--exec*|--output*|--ext-diff|--textconv|-o) return 1 ;;
+    esac
+  done
   case "$subcommand" in
     status|log|show|diff|rev-parse|merge-base|for-each-ref|ls-files|cat-file|rev-list|add)
       return 0 ;;
     commit)
       for word in "${options[@]}"; do
         case "$word" in
-          --no-v*) return 1 ;;   # --no-verify, or a short form git accepts
+          --no-v*|--am*) return 1 ;;   # --no-verify, --amend, or a short form git accepts
           --*) ;;
           -*n*) return 1 ;;      # -n, or -n among short options such as -nm
         esac
       done
       return 0 ;;
     checkout|switch)
-      for word in "${options[@]}"; do
-        case "$word" in -f|--force|-B|-C|--orphan|--discard-changes|-|--) return 1 ;; esac
-      done
-      return 0 ;;
+      # A branch name only: no paths (they discard changes), no options.
+      [ "${#options[@]}" -eq 1 ] && is_branch "${options[0]}"
+      return ;;
     branch)
       # Listing only. A plain word names a new branch unless a listing option makes it a
       # pattern or a commit to compare with.
@@ -136,10 +161,8 @@ git_words_allowed() {
       [ "${options[*]}" = "--ff-only" ] || [ "${options[*]}" = "--quiet --ff-only" ]
       return ;;
     fetch)
-      for word in "${options[@]}"; do
-        case "$word" in *:*|--refmap*|-u|--update-head-ok) return 1 ;; esac
-      done
-      return 0 ;;
+      case "${options[*]}" in ""|--quiet|origin|"--quiet origin") return 0 ;; esac
+      return 1 ;;
   esac
   return 1
 }
@@ -149,7 +172,7 @@ segment_allowed() {
   local -a words
   read -ra words <<<"$1"
   [ "${#words[@]}" -gt 0 ] || return 0
-  local word
+  local word operands=0 skip=false
   case "${words[0]}" in
     git)
       git_words_allowed "${words[@]:1}"
@@ -166,7 +189,39 @@ segment_allowed() {
         case "$word" in -exec|-execdir|-ok|-okdir|-delete|-fprint|-fprint0|-fprintf|-fls) return 1 ;; esac
       done
       return 0 ;;
-    ls|cat|head|tail|grep|wc|date|pwd|sort|uniq|cut|diff|comm|basename|dirname|test|"["|true|false|jq|echo|printf|cd|stat|file)
+    cd)
+      # Staying in dev-toolkit keeps every git command on dev-toolkit.
+      [ "${#words[@]}" -eq 2 ] && inside_toolkit "${words[1]}"
+      return ;;
+    sort)
+      # -o and --output write a file; --compress-program runs one.
+      for word in "${words[@]:1}"; do
+        case "$word" in
+          --output*|--compress-program*) return 1 ;;
+          --*) ;;
+          -*o*) return 1 ;;
+          *@q@*) return 1 ;;   # a quoted word could hide -o
+        esac
+      done
+      return 0 ;;
+    uniq)
+      # A second file name is where uniq writes.
+      for word in "${words[@]:1}"; do
+        if [ "$skip" = true ]; then skip=false; continue; fi
+        case "$word" in
+          -f|-s|-w) skip=true ;;
+          -*) ;;
+          *) operands=$((operands + 1)) ;;
+        esac
+      done
+      [ "$operands" -le 1 ]
+      return ;;
+    file)
+      for word in "${words[@]:1}"; do
+        case "$word" in -*C*|--compile) return 1 ;; esac
+      done
+      return 0 ;;
+    ls|cat|head|tail|grep|wc|date|pwd|cut|diff|comm|basename|dirname|test|"["|true|false|jq|echo|printf|stat)
       return 0 ;;
   esac
   return 1
@@ -178,9 +233,13 @@ check_bash() {
   if grep -Eq '`|\$\(|<\(|>\(' <<<"$command_text"; then
     refuse "command substitution is not allowed in the manager's commands."
   fi
+  # An option in quotes would be blanked below and slip past the checks.
+  if grep -Eq "(^|[[:space:]=])['\"]-" <<<"$command_text"; then
+    refuse "options may not be quoted in the manager's commands."
+  fi
   # Quoted text (messages, patterns) is data: blank it out, then look at the command itself.
   local unquoted
-  unquoted=$(sed -E "s/'[^']*'/Q/g; s/\"([^\"\\\\]|\\\\.)*\"/Q/g" <<<"$command_text")
+  unquoted=$(sed -E "s/'[^']*'/@q@/g; s/\"([^\"\\\\]|\\\\.)*\"/@q@/g" <<<"$command_text")
   if grep -q "['\"]" <<<"$unquoted"; then
     refuse "could not read the command's quoting."
   fi
@@ -212,6 +271,7 @@ case "$tool_name" in
     [ "$(jq -r '.tool_input.subagent_type // ""' <<<"$hook_input")" = "manager-opus" ] \
       || refuse "the only agent the manager may start is manager-opus, which runs under this guard." ;;
   Read|Grep|Glob|ToolSearch|WebSearch|WebFetch|mcp__ccd_session_mgmt__get_usage|mcp__ccd_turn__*) ;;
+  TaskCreate|TaskUpdate|TaskList|TaskGet|AskUserQuestion) ;;
   *)
     refuse "the manager may not use $tool_name." ;;
 esac
