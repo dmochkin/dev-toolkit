@@ -316,6 +316,30 @@ check "settings allow the check" 1 "$(jq '[.permissions.allow[] | select(. == "B
 check "setup reports the check" yes "$(grep -q 'Branch protection: not checked yet' <<<"$(bash "$template/setup-project.sh" "$work_folder/bp-setup")" && echo yes || echo no)"
 check "review diff names the check as a check file" yes "$(grep -q 'scripts/check-branch-protection.sh' "$project/scripts/review-diff.sh" && echo yes || echo no)"
 
+echo "== merged tasks (N8)"
+mt_repo="$work_folder/mt-repo"
+git init -q -b main "$mt_repo"
+mkdir -p "$mt_repo/scripts"
+cp "$template/scripts/merged-tasks.sh" "$mt_repo/scripts/"
+mt() { git -C "$mt_repo" "$@" >/dev/null 2>&1; }
+git -C "$mt_repo" commit -q --allow-empty -m start
+mt branch t-01-empty
+mt switch -c t-02-merged; git -C "$mt_repo" commit -q --allow-empty -m work
+mt switch main; mt merge --no-ff -m "Merge pull request" t-02-merged
+mt switch -c t-03-open; git -C "$mt_repo" commit -q --allow-empty -m wip
+mt switch main
+mt branch t-04-empty-later
+mt_output=$(cd "$mt_repo" && bash scripts/merged-tasks.sh t-01-empty t-02-merged t-03-open t-04-empty-later t-05-none)
+check "N8: a branch with no commits is not merged" yes "$(grep -qx 'no-commits t-01-empty' <<<"$mt_output" && echo yes || echo no)"
+check "N8: git branch --merged would have listed it" yes "$(git -C "$mt_repo" branch --merged main | grep -q t-01-empty && echo yes || echo no)"
+check "N8: a merged branch is merged" yes "$(grep -qx 'merged t-02-merged' <<<"$mt_output" && echo yes || echo no)"
+check "N8: an open branch is not merged" yes "$(grep -qx 'not-merged t-03-open' <<<"$mt_output" && echo yes || echo no)"
+check "N8: a branch made after a merge, no commits" yes "$(grep -qx 'no-commits t-04-empty-later' <<<"$mt_output" && echo yes || echo no)"
+check "N8: a missing branch says so" yes "$(grep -qx 'missing t-05-none' <<<"$mt_output" && echo yes || echo no)"
+check "N8: blocked is its own status" yes "$(grep -q 'blocked (stopped on a question)' "$project/.agent/tasks.md" && echo yes || echo no)"
+check "N8: the loop no longer uses waiting for user for tasks" no "$(grep -Eq '(task to|in) .waiting for user' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
+check "N8: settings allow the script" 1 "$(jq '[.permissions.allow[] | select(. == "Bash(bash scripts/merged-tasks.sh:*)")] | length' "$project/.claude/settings.json")"
+
 echo "== setup by project name"
 name_home="$work_folder/name-home"
 name_output=$(HOME="$name_home" bash "$template/setup-project.sh" my-app 2>&1)

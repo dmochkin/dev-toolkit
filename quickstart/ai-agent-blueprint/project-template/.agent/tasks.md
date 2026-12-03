@@ -11,7 +11,9 @@ Rules:
 - A task lists what it depends on, so blocked work can be skipped while other work continues.
 - A task lists the PRD requirements it builds. Each one gets at least one test named after
   its id, which is how the spec check finds it (`bash scripts/requirement-tests.sh`).
-- Status is one of: todo, in progress, in review, waiting for user, done.
+- Status is one of: todo, in progress, in review, blocked (stopped on a question),
+  ready to merge (finished, waiting for the user's merge), done (merged; only the
+  orchestrator sets it).
 
 Format:
 

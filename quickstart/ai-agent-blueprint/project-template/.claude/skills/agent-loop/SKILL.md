@@ -18,9 +18,12 @@ Suggested session model: Sonnet (this is routine coordination).
 4. Read `.agent/questions.md`. Use answered questions; note what open ones block.
 5. Mark merged tasks done. You, the orchestrator, are the one who sets a task to `done`; no
    one else does. Run `git checkout main` and `git pull --ff-only`, then
-   `git branch --merged main`. Each task in `waiting for user` whose branch is listed was
-   merged by the user: set it to `done`. If the user says they merged a task another way
-   (for example a squash merge, which this check cannot see), set it to `done` on their word.
+   `bash scripts/merged-tasks.sh <branch of each task in ready to merge>`. A task whose
+   branch prints `merged` was merged by the user: set it to `done`. `no-commits` is never
+   done: the branch has nothing to merge, so tell the user. If the user says they merged a
+   task another way (a squash or rebase merge, which shows as `not-merged`), set it to
+   `done` on their word. Only tasks in `ready to merge` can become `done`; a `blocked` task
+   never does.
 6. Run `bash scripts/check-branch-protection.sh`. It checks on GitHub that `main` takes
    changes only through pull requests, requires the `checks` job, blocks force pushes and
    cannot be deleted, for admins too. If it fails: STOP. Tell the user what it says is missing (UD-10). No task starts until it passes.
@@ -46,7 +49,8 @@ blocks. If none can start: FULL STOP (section 6).
    - `ESCALATE: <reason>`: rerun the task with `coder-opus`, giving it the reason. Log the
      switch (time, task, reason) in the work log.
    - Questions or issues: show them to the user in the session. If the task cannot go on,
-     set it to `waiting for user` and move to the next task that can.
+     set it to `blocked` (with the question's number) and move to the next task that can.
+     When the answer comes, set it back to `in progress` and carry on.
    - Checks failed: send it back to the coder. Broken code never goes to the reviewer.
 5. Review loop (section 3).
 6. Spec check. The reviewer judges readability blind, so the check against the spec is
@@ -56,7 +60,7 @@ blocks. If none can start: FULL STOP (section 6).
    whether the test checks what the requirement says. A test that does not goes back to the
    coder as a finding.
 7. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
-8. Set the task to `waiting for user`. Write the work log entry (section 5). Tell the user the
+8. Set the task to `ready to merge`. Write the work log entry (section 5). Tell the user the
    branch is ready for their review. The user approves, pushes and merges it on GitHub, or
    sends it back. You set it to `done` once it is merged (section 0, step 5).
 9. After a whole module is approved by the user: run a retrospective with the user

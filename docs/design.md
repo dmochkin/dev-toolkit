@@ -315,10 +315,20 @@ until the user approves it.
 - Runs keep no state of their own. Nothing is marked "applied", "carried over" or
   "answered" in any file: every run works it out again from the files and git
   (`scripts/carry-over.sh`), so a run that stops half way, or runs twice, does no harm, and
-  a missed run needs no catch-up.
+  a missed run needs no catch-up. An item counts as applied when a commit message on `main`
+  holds `Manager-Item: <id>` anywhere, so a squash merge that folds several items still
+  counts.
+- What earlier runs settled is read by `scripts/history.sh`, from every earlier file:
+  rejected items, answered and dismissed questions, the source files already collected
+  (each daily file lists them under "Collected"), and the old wordings of changed or
+  removed rules. The model reads that short output, never the whole history, and nothing is
+  stored that could drift from the files.
+- The weekly run does not touch the branch: it writes only git-ignored files, so a dirty
+  tree or a second open manager branch never stops the subscription check (UD-08).
 - The mechanical jobs are scripts in `.claude/skills/manager/scripts/`, tested by
   `tests/test-manager.sh`: the usage check, the branch, the project list, the pin check,
-  carry-over, re-proposals, distribution, the release lookup and the notification. The
+  carry-over, the history of earlier runs, re-proposals, distribution, the release lookup
+  and the notification. The
   model keeps the judgement: collecting and wording proposals, applying approved items,
   and acting on answers.
 - The manager commits to dev-toolkit on its own branch, never on `main`. The user pushes

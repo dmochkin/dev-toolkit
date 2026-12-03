@@ -59,6 +59,7 @@ The agent kit keeps automated work below 80% of the plan's 5-hour and weekly lim
 | `scripts/check.sh` | Tests and lint; the pre-commit hook runs it | yes |
 | `scripts/requirement-tests.sh` | Spec check: lists the tests named after each PRD requirement id | yes |
 | `scripts/check-branch-protection.sh` | Checks that `main` is protected on GitHub, for admins too; the build loop runs it before any task | yes |
+| `scripts/merged-tasks.sh` | Says which task branches the user merged into `main`; the orchestrator sets those tasks `done` | yes |
 | `scripts/review-diff.sh` | Prints the diff the reviewer sees, and lists changes to the checks and kit files | yes |
 | `.github/workflows/checks.yml` | CI: the secret scan and `scripts/check.sh` again on every pull request | yes |
 

@@ -184,6 +184,11 @@ done
 check "agent allowed: manager-opus" allow "$(guard_decision "$(agent_call manager-opus)")"
 check "agent refused: general-purpose" deny "$(guard_decision "$(agent_call general-purpose)")"
 check "skill checks the guard first (uname -s)" yes "$(grep -q '^0\. Check that the guard is active: run `uname -s`' "$skill" && echo yes || echo no)"
+check "N11: the weekly run skips the branch step" yes "$(grep -q '^4\. Daily run only' "$skill" && echo yes || echo no)"
+check "N10: collect uses history.sh collected" yes "$(skill_section 2.4 | grep -q 'history.sh collected' && echo yes || echo no)"
+check "N10: rejections come from history.sh" yes "$(skill_section 2.4 | grep -q 'history.sh rejected' && echo yes || echo no)"
+check "N15: proposals are compared with every old wording" yes "$(skill_section 2.4 | grep -q 'history.sh old-wordings' && echo yes || echo no)"
+check "N10: the daily file lists what it collected" yes "$(grep -q '^## Collected' "$skill" && echo yes || echo no)"
 check "skill wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$skill" && echo yes || echo no)"
 check "manager-opus wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$repo/.claude/agents/manager-opus.md" && echo yes || echo no)"
 
@@ -353,8 +358,79 @@ git -C "$toolkit" commit -q --allow-empty -m "Act on Q-2026-12-01-01" --trailer 
 check "question acted on with a commit: answered" yes \
   "$(grep -qxF "answered${tab}Q-2026-12-01-01${tab}Which port? (from app)${tab}8080" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
 git -C "$toolkit" checkout -q main
+# N9: a squash merge folds two commits; only the last Manager-Item line is a trailer.
+git -C "$toolkit" commit -q --allow-empty -F - <<'MSG'
+Manager run 2026-12-01 (#5)
+
+* Apply I-2026-12-01-01: add a rule
+
+Manager-Item: I-2026-12-01-01
+
+* Apply I-2026-11-29-07: something else
+
+Manager-Item: I-2026-11-29-07
+MSG
+check "N9: git sees only the last id as a trailer" "I-2026-11-29-07" "$(git -C "$toolkit" log -1 --format='%(trailers:key=Manager-Item,valueonly)' | tr -d '\n')"
+check "N9: squash merge: the folded id is applied" yes \
+  "$(grep -qxF "applied${tab}I-2026-12-01-01${tab}Add a rule (from app, review-t01-20261201.md)" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
+git -C "$toolkit" commit -q --allow-empty -m "Talk about I-2026-12-01-04"
+check "N9: a message that only names an id is not applied" no \
+  "$(grep -q "applied${tab}I-2026-12-01-04" <<<"$(bash "$scripts/carry-over.sh")" && echo yes || echo no)"
+
+echo "== history.sh (N10, N15)"
+cat >> "$recommendations/2026-11-30-recommendations.md" <<'EOF'
+- [ ] ~~I-2026-11-30-03 · Rejected two days ago~~
+- [x] Q-2026-11-30-01 · Old question, answered
+  Answer: use port 9000
+- [ ] ~~Q-2026-11-30-02 · Old question, dismissed~~
+
+## Collected
+- app/.agent/to-manager/daily-reviews/review-t01-20261130.md
+EOF
+cat >> "$recommendations/2026-12-01-recommendations.md" <<'EOF'
+
+## Collected
+- app/.agent/to-manager/daily-reviews/review-t01-20261201.md
+- app/.agent/to-manager/retro.md#module-1
+EOF
+cat >> "$recommendations/2026-12-02-recommendations.md" <<'EOF'
+- [ ] ~~I-2026-12-02-09 · Struck today, this run's own file~~
+
+## Collected
+- app/.agent/to-manager/daily-reviews/today.md
+EOF
+history_rejected=$(bash "$scripts/history.sh" rejected)
+check "N10: rejected from an older file" yes "$(grep -qxF "rejected${tab}I-2026-11-30-03${tab}Rejected two days ago" <<<"$history_rejected" && echo yes || echo no)"
+check "N10: rejected from the latest file" yes "$(grep -qxF "rejected${tab}I-2026-12-01-05${tab}Struck through" <<<"$history_rejected" && echo yes || echo no)"
+check "N10: today's file not counted" no "$(grep -q I-2026-12-02-09 <<<"$history_rejected" && echo yes || echo no)"
+check "N10: open items not listed" no "$(grep -q I-2026-12-01-04 <<<"$history_rejected" && echo yes || echo no)"
+history_questions=$(bash "$scripts/history.sh" questions)
+check "N10: an old answer is remembered" yes "$(grep -qxF "answered${tab}Q-2026-11-30-01${tab}Old question, answered${tab}use port 9000" <<<"$history_questions" && echo yes || echo no)"
+check "N10: an old dismissal is remembered" yes "$(grep -qxF "dismissed${tab}Q-2026-11-30-02${tab}Old question, dismissed" <<<"$history_questions" && echo yes || echo no)"
+check "N10: open questions not listed" no "$(grep -q Q-2026-12-01-03 <<<"$history_questions" && echo yes || echo no)"
+history_collected=$(bash "$scripts/history.sh" collected)
+check "N10: collected files from every earlier file" 3 "$(grep -c '^collected' <<<"$history_collected")"
+check "N10: today's collected files not counted" no "$(grep -q today.md <<<"$history_collected" && echo yes || echo no)"
+check "N10: an unknown question is refused" 2 "$(bash "$scripts/history.sh" nonsense >/dev/null 2>&1; echo $?)"
+discarded_backup=$(cat "$toolkit/management/discarded-rules.md" 2>/dev/null)
+cp "$repo/management/discarded-rules.md" "$toolkit/management/discarded-rules.md"
+python3 - "$toolkit/management/discarded-rules.md" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace("| --- | --- | --- | --- | --- |\n",
+              "| --- | --- | --- | --- | --- |\n"
+              "| CS-05 | 2026-11-20 10:00 | coding-style.md | Use tabs. | Use 4 spaces. |\n"
+              "| CS-09 | 2026-11-21 10:00 | coding-style.md | No type hints. | deleted |\n", 1)
+open(p, "w").write(s)
+PY
+history_old=$(bash "$scripts/history.sh" old-wordings)
+check "N15: old wording of a changed rule (id still in the master)" yes "$(grep -qxF "old${tab}CS-05${tab}Use tabs." <<<"$history_old" && echo yes || echo no)"
+check "N15: old wording of a removed rule" yes "$(grep -qxF "old${tab}CS-09${tab}No type hints." <<<"$history_old" && echo yes || echo no)"
+check "N15: a changed rule's re-proposal is recorded" added "$(bash "$scripts/add-reproposal.sh" CS-05 app 2026-12-01 | head -1)"
+printf '%s\n' "$discarded_backup" > "$toolkit/management/discarded-rules.md"
 git -C "$toolkit" branch -q -D manager/2026-12-02
-rm -f "$recommendations"/*.md
+rm -f "${recommendations:?}"/*.md
 check "no earlier files: nothing to do" "" "$(bash "$scripts/carry-over.sh")"
 
 echo "== add-reproposal.sh"
