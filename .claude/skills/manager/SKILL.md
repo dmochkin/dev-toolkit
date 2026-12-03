@@ -25,13 +25,13 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
   approval: the "Re-proposed" count, `management/projects.md` and the factual columns of
   `management/stack.md`.
 - **Never** push, merge, commit on `main`, create scheduled tasks, read secrets, or use a
-  model that needs usage credits. Never assume: anything unclear becomes a question in the
-  recommendations file.
+  model that needs usage credits. Never assume: anything unclear becomes a question in this
+  run's file.
 - **Never fix a project.** A problem in a project is an item or a question for the user,
   never an edit outside `.agent/rules/`.
 - **Opus.** If something fails, if the same call or step repeats more than 3 times, or if
   the work is unusual, run that step in a subagent on Opus. Write the switch and its reason
-  in the recommendations file.
+  in this run's file.
 
 ## 1. Before anything
 
@@ -46,9 +46,11 @@ design; this skill is how you carry it out. Suggested model: Sonnet.
    stop and tell the user: they are the user's work, and a run never mixes with them.
 5. Switch to today's branch `manager/YYYY-MM-DD`: check it out if it exists, otherwise create
    it from `main`.
-6. Start this run's recommendations file, `management/recommendations/YYYY-MM-DD-<run>.md`,
-   where `<run>` is `daily`, `weekly` or `monthly`, for example `2026-12-07-weekly.md`
-   (format in section 7). Runs of different kinds on the same day each have their own file.
+6. Start this run's file in `management/recommendations/`, named by what the run does
+   (formats in section 7):
+   - daily: `YYYY-MM-DD-recommendations.md`, the only file with items to tick;
+   - weekly: `YYYY-MM-DD-subscription-check.md`;
+   - monthly: `YYYY-MM-DD-release-check.md`.
    If this run's file exists, this is a rerun: rebuild it from the start. Never change
    another run's file here.
 
@@ -61,14 +63,14 @@ Do these in order.
 
 ### 2.1 Apply what the user approved
 
-Read every other file in `management/recommendations/`, of every run kind. For each item:
+Read every earlier `*-recommendations.md` file in `management/recommendations/`. For each
+item:
 
 - **Ticked (`[x]`) and not marked "applied":** apply it (below), then add "applied
   YYYY-MM-DD" to the item in that file.
 - **Struck through (`~~...~~`):** rejected. Leave it, and never offer it again.
-- **Unticked:** carry it into today's file, with "carried over from <file name without
-  .md>", for example "carried over from 2026-12-07-weekly". Then mark it "carried over" in
-  the file it came from, so it is carried only once.
+- **Unticked:** carry it into today's file, with "carried over from YYYY-MM-DD". Then mark
+  it "carried over" in the file it came from, so it is carried only once.
 
 How to apply a ticked item:
 
@@ -170,12 +172,13 @@ the subscription, with no separate charge:
 - usage credits staying opt-in;
 - any new limit on what a plan includes beyond models, for example Claude Code only on Max.
 
-Write the result in today's file, with a short quote and the URL for each point.
+Write the result in this run's subscription-check file, with a short quote and the URL for
+each point.
 
 If anything has moved outside the subscription:
 
 1. Write `management/STOP.md`: what changed, the quote, the URL and the date.
-2. Make it the first item of today's file.
+2. Put it first in the subscription-check file, under "Stop".
 3. Send the notification at once (section 6), then stop the run.
 
 ## 4. Monthly run: release check
@@ -188,6 +191,9 @@ release date, from the project's own release page. Write only the "Latest releas
 its "Released" date, plus any empty "Released" date of a version in use. Never remove rows,
 and never edit any other column or text. Then set the
 line `Last release check: YYYY-MM-DD` under the "Versions" heading.
+
+Write the result in this run's release-check file: each item whose latest release changed,
+and each item whose release you could not find.
 
 On a daily run, if `Last release check` is from before the 1st of the current month, flag it
 first under "For the user", so the user can run `manager monthly` by hand.
@@ -212,22 +218,40 @@ bash -c 'source "$HOME/.claude/agent-kit/lib/common.sh" && send_notification "de
 The phone message leaves the computer, so it holds only numbers, never project names: for
 example "Run done. 4 items wait for you."
 
-## 7. Recommendations file format
+## 7. File formats
+
+Every file starts with its title and the usage line, and ends with "Model switches" if there
+were any. Leave out a section with nothing in it.
+
+### Daily: `YYYY-MM-DD-recommendations.md`
+
+Items sit under a heading for their kind, so the user can see what each one changes.
 
 ```markdown
-# Recommendations YYYY-MM-DD (daily | weekly | monthly)
+# Recommendations YYYY-MM-DD
 
 Usage at start: 5-hour 12%, weekly 30%.
 
-## Stop
-<only when the subscription check failed: what changed, quote, URL>
-
 ## For the user
-- Questions, kit items, a missed release check, project problems.
+- Questions, kit items, pins to pass on, a missed release check, project problems.
 
 ## Items
+
+### Rule changes
 - [ ] <what to change, in which file> (from <project>, <source file>)
-- [ ] <...> (carried over from YYYY-MM-DD-<run>)
+- [ ] <...> (carried over from YYYY-MM-DD)
+
+### Stack templates
+- [ ] <file, for which stack> (from <project>)
+
+### Kit
+- [ ] <kit change> (from <project>, <source file>)
+
+### Pins
+- [ ] Pin <item> in <project> to <exact version>
+
+### Projects
+- [ ] Remove <project> from the project list?
 
 ## Re-proposed discarded rules
 - "<old wording>" from <project>: re-proposed 3 times in all.
@@ -236,10 +260,36 @@ Usage at start: 5-hour 12%, weekly 30%.
 - <project>: status building.
 
 ## Applied this run
-- <item> (from YYYY-MM-DD-<run>), commit <hash>
+- <item> (from YYYY-MM-DD), commit <hash>
 
 ## Model switches
 - <time> <step>: Opus, because <reason>.
 ```
 
-Leave out a section with nothing in it.
+### Weekly: `YYYY-MM-DD-subscription-check.md`
+
+```markdown
+# Subscription check YYYY-MM-DD
+
+Usage at start: 5-hour 12%, weekly 30%.
+
+## Stop
+<only when something moved outside the subscription: what changed, quote, URL>
+
+## Checked
+- <point>: covered. "<short quote>" (<URL>)
+```
+
+### Monthly: `YYYY-MM-DD-release-check.md`
+
+```markdown
+# Release check YYYY-MM-DD
+
+Usage at start: 5-hour 12%, weekly 30%.
+
+## New releases
+- <item>: <version in use> → <latest release> (released YYYY-MM-DD)
+
+## Not found
+- <item>: <why>
+```
