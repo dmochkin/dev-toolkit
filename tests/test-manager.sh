@@ -493,23 +493,117 @@ check "requirements: exact" yes "$(pin "requirements.txt${tab}ruff${tab}0.17.6${
 check "requirements: range" yes "$(pin "requirements.txt${tab}requests${tab}>=2.31${tab}not exact")"
 check "requirements: no version" yes "$(pin "requirements.txt${tab}flask${tab}-${tab}not exact")"
 check "requirements: extras and markers" yes "$(pin "requirements.txt${tab}uvicorn${tab}0.34.0${tab}exact")"
-check "requirements: includes and comments skipped" 4 "$(grep -c "${tab}requirements.txt${tab}" <<<"$pins")"
+check "requirements: includes and comments skipped" 4 "$(grep "${tab}requirements.txt${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "pyproject: exact" yes "$(pin "pyproject.toml${tab}httpx${tab}0.28.1${tab}exact")"
 check "pyproject: range" yes "$(pin "pyproject.toml${tab}pydantic${tab}>=2${tab}not exact")"
 check "pyproject: optional dependencies" yes "$(pin "pyproject.toml${tab}pytest${tab}8.3.4${tab}exact")"
-check "pyproject: other lists skipped" 3 "$(grep -c "${tab}pyproject.toml${tab}" <<<"$pins")"
+check "pyproject: other lists skipped" 3 "$(grep "${tab}pyproject.toml${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "Dockerfile: exact tag, with platform and stage" yes "$(pin "Dockerfile${tab}python${tab}3.15.2-slim${tab}exact")"
 check "Dockerfile: moving tag" yes "$(pin "Dockerfile${tab}python${tab}3.15-slim${tab}not exact")"
 check "Dockerfile: no tag" yes "$(pin "Dockerfile${tab}postgres${tab}-${tab}not exact")"
 check "Dockerfile: major only" yes "$(pin "Dockerfile${tab}node${tab}22-alpine${tab}not exact")"
 check "Dockerfile: digest is exact" yes "$(pin "Dockerfile${tab}ghcr.io/x/y${tab}sha256:abc123${tab}exact")"
-check "Dockerfile: stages and scratch skipped" 5 "$(grep -c "${tab}Dockerfile${tab}" <<<"$pins")"
+check "Dockerfile: stages and scratch skipped" 5 "$(grep "${tab}Dockerfile${tab}" <<<"$pins" | grep -vc "${tab}read$")"
 check "compose: quoted, two numbers counts as not exact" yes "$(pin "compose.yaml${tab}postgres${tab}17.2${tab}not exact")"
 check "compose: latest" yes "$(pin "compose.yaml${tab}redis${tab}latest${tab}not exact")"
 check "compose: registry port is not a tag" yes "$(pin "compose.yaml${tab}registry.example:5000/app${tab}1.2.3${tab}exact")"
 check "package.json: caret range" yes "$(pin "package.json${tab}react${tab}^18.3.1${tab}not exact")"
 check "package.json: exact" yes "$(pin "package.json${tab}lodash${tab}4.17.21${tab}exact")"
 check "package.json: dev dependencies" yes "$(pin "package.json${tab}vite${tab}~6.0.0${tab}not exact")"
+
+check "N13: every pin file read gets a line" yes "$(pin "requirements.txt${tab}-${tab}-${tab}read")"
+
+echo "== pin-check.sh: more layouts (N13)"
+more="$developer/more"
+mkdir -p "$more/frontend" "$more/backend" "$more/svc" "$more/node_modules/x"
+printf 'ruff==0.17.6 \\\n    --hash=sha256:aaa \\\n    --hash=sha256:bbb\nhttpx==0.28.1 --hash=sha256:ccc\n' > "$more/requirements.txt"
+cat > "$more/pyproject.toml" <<'EOF'
+[tool.poetry.dependencies]
+python = "^3.12"
+flask = "*"
+requests = "2.32.3"
+pydantic = { version = "2.9.2", extras = ["email"] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+EOF
+cat > "$more/Dockerfile" <<'EOF'
+FROM python:3.15.2-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl=8.5.0-2 \
+    git \
+ && pip install --no-cache-dir flask uvicorn==0.34.0
+RUN apk add --no-cache tini=0.19.0-r3
+EOF
+printf '{"dependencies": {"react": "18.3.1"}}\n' > "$more/frontend/package.json"
+printf '{"dependencies": {"left-pad": "*"}}\n' > "$more/node_modules/x/package.json"
+cat > "$more/backend/pom.xml" <<'EOF'
+<project>
+  <properties>
+    <spring.version>3.4.1</spring.version>
+  </properties>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>${spring.version}</version>
+  </parent>
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>lib</artifactId>
+      <version>1.0-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>ranged</artifactId>
+      <version>[1.0,2.0)</version>
+    </dependency>
+  </dependencies>
+</project>
+EOF
+cat > "$more/svc/build.gradle.kts" <<'EOF'
+plugins {
+    id("org.springframework.boot") version "3.4.1"
+}
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("com.google.guava:guava:33.3.1-jre")
+    testImplementation("junit:junit:4.+")
+}
+EOF
+printf 'module x\n' > "$more/svc/go.mod"
+pins=$(bash "$scripts/pin-check.sh" more 2>&1)
+mpin() { grep -qxF -- "more${tab}$1" <<<"$pins" && echo yes || echo no; }
+check "N13: hash-pinned line is exact" yes "$(mpin "requirements.txt${tab}ruff${tab}0.17.6${tab}exact")"
+check "N13: hash on the same line is exact" yes "$(mpin "requirements.txt${tab}httpx${tab}0.28.1${tab}exact")"
+check "N13: no hash line counted as an item" 2 "$(grep "${tab}requirements.txt${tab}" <<<"$pins" | grep -vc "${tab}read$")"
+check "N13: poetry star is not exact" yes "$(mpin "pyproject.toml${tab}flask${tab}*${tab}not exact")"
+check "N13: poetry caret is not exact" yes "$(mpin "pyproject.toml${tab}python${tab}^3.12${tab}not exact")"
+check "N13: poetry exact" yes "$(mpin "pyproject.toml${tab}requests${tab}2.32.3${tab}exact")"
+check "N13: poetry table form" yes "$(mpin "pyproject.toml${tab}pydantic${tab}2.9.2${tab}exact")"
+check "N13: poetry group" yes "$(mpin "pyproject.toml${tab}pytest${tab}^8.3${tab}not exact")"
+check "N13: Dockerfile apt-get with version" yes "$(mpin "Dockerfile${tab}curl${tab}8.5.0-2${tab}exact")"
+check "N13: Dockerfile apt-get without version" yes "$(mpin "Dockerfile${tab}git${tab}-${tab}not exact")"
+check "N13: Dockerfile pip without version" yes "$(mpin "Dockerfile${tab}flask${tab}-${tab}not exact")"
+check "N13: Dockerfile pip exact" yes "$(mpin "Dockerfile${tab}uvicorn${tab}0.34.0${tab}exact")"
+check "N13: Dockerfile apk with version" yes "$(mpin "Dockerfile${tab}tini${tab}0.19.0-r3${tab}exact")"
+check "N13: Dockerfile apt-get update is not a package" no "$(grep -q "${tab}update${tab}" <<<"$pins" && echo yes || echo no)"
+check "N13: package.json one folder down" yes "$(mpin "frontend/package.json${tab}react${tab}18.3.1${tab}exact")"
+check "N13: node_modules is skipped" no "$(grep -q left-pad <<<"$pins" && echo yes || echo no)"
+check "N13: pom parent through a property" yes "$(mpin "backend/pom.xml${tab}org.springframework.boot:spring-boot-starter-parent${tab}3.4.1${tab}exact")"
+check "N13: pom dependency from the parent is managed" yes "$(mpin "backend/pom.xml${tab}org.springframework.boot:spring-boot-starter-web${tab}-${tab}managed")"
+check "N13: pom snapshot is not exact" yes "$(mpin "backend/pom.xml${tab}com.example:lib${tab}1.0-SNAPSHOT${tab}not exact")"
+check "N13: pom range is not exact" yes "$(mpin "backend/pom.xml${tab}com.example:ranged${tab}[1.0,2.0)${tab}not exact")"
+check "N13: gradle exact" yes "$(mpin "svc/build.gradle.kts${tab}com.google.guava:guava${tab}33.3.1-jre${tab}exact")"
+check "N13: gradle dynamic version" yes "$(mpin "svc/build.gradle.kts${tab}junit:junit${tab}4.+${tab}not exact")"
+check "N13: gradle managed" yes "$(mpin "svc/build.gradle.kts${tab}org.springframework.boot:spring-boot-starter-web${tab}-${tab}managed")"
+check "N13: gradle plugin" yes "$(mpin "svc/build.gradle.kts${tab}org.springframework.boot${tab}3.4.1${tab}exact")"
+check "N13: an unread pin file is listed" yes "$(mpin "svc/go.mod${tab}-${tab}-${tab}not read")"
+check "N13: no errors" "" "$(bash "$scripts/pin-check.sh" more 2>&1 >/dev/null)"
 
 echo "== release-lookup.sh"
 fixtures="$sandbox/fixtures"

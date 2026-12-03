@@ -92,5 +92,12 @@ Add a section for the project to `management/projects.md`, using the fields in
 
 ### 5. Start the build
 
-When the task list and the done checklist are approved, the user starts the build loop in the
+Approve the task list and the done checklist from your own terminal (the kit refuses
+agents this step):
+
+```bash
+bash ~/.claude/agent-kit/approve.sh ~/Developer/<project>
+```
+
+Then the user starts the build loop in the
 project with the `agent-loop` skill.

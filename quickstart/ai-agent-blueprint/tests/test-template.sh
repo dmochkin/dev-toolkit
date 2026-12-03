@@ -179,6 +179,24 @@ check "test_r10 is not taken for R-1" no "$(cd "$project" && bash scripts/requir
 check "a word ending in digits is not a test name" "R-12: no test named after it" "$(cd "$project" && bash scripts/requirement-tests.sh R-12)"
 check "missing test exits 1" 1 "$(cd "$project" && bash scripts/requirement-tests.sh R-03 >/dev/null; echo $?)"
 check "the script itself is not a test" "R-01:" "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | head -n 1)"
+# N12: only test names and display names count.
+mkdir -p "$project/src" "$project/web/__tests__" "$project/pkg"
+printf 'def test_root():\n    r1 = client.get("/")\n    # R-02 todo\n    assert r1\n' > "$project/tests/test_loose.py"
+check "N12: a variable r1 is not a test for R-01" no "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | grep -q test_loose && echo yes || echo no)"
+check "N12: a comment is not a test for R-02" no "$(cd "$project" && bash scripts/requirement-tests.sh R-02 | grep -q test_loose && echo yes || echo no)"
+printf 'it("R-03 lists things", () => {});\ndescribe(`R-04 search`, () => {});\n' > "$project/web/__tests__/things.js"
+printf 'func TestR05Root(t *testing.T) {\n  t.Run("R-06 empty", func(t *testing.T) {})\n}\n' > "$project/pkg/root_test.go"
+printf '@DisplayName("R-07 saves a thing")\nvoid saves() {}\n' > "$project/tests/SaveTest.java"
+for found_id in R-03 R-04 R-05 R-06 R-07; do
+  check "N12: $found_id found in a test name or display name" 0 "$(cd "$project" && bash scripts/requirement-tests.sh "$found_id" >/dev/null; echo $?)"
+done
+check "N12: the spec check writes no errors" "" "$(cd "$project" && bash scripts/requirement-tests.sh R-04 2>&1 >/dev/null)"
+printf 'def test_r08_found():\n    pass\n' > "$project/src/latest.py"
+check "N12: a file with test inside a word is not a test file" 1 "$(cd "$project" && bash scripts/requirement-tests.sh R-08 >/dev/null; echo $?)"
+printf 'def test_r1_root():\n    pass\n' > "$project/tests/test_short.py"
+check "N12: a one-digit id in a name does not count" no "$(cd "$project" && bash scripts/requirement-tests.sh R-01 | grep -q test_short && echo yes || echo no)"
+rm -f "$project/tests/test_loose.py" "$project/tests/test_short.py" "$project/tests/SaveTest.java" "$project/src/latest.py"
+rm -rf "$project/web" "$project/pkg"
 check "loop runs the spec check" yes "$(grep -q 'bash scripts/requirement-tests.sh <the task' "$project/.claude/skills/agent-loop/SKILL.md" && echo yes || echo no)"
 check "tasks list their requirements" yes "$(grep -q '^- Requirements: R-01' "$project/.agent/tasks.md" && echo yes || echo no)"
 

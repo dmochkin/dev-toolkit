@@ -571,6 +571,10 @@ These kit changes came from this design. All of them are in the kit and covered 
   `git checkout <commit> -- <file>`.
 - The usage gate resolves a path before it lets a file in `.agent/` through while paused or
   over the hard stop, so `.agent/../src/app.py` is not taken for one.
+- The approval of a project's task list and done checklist is `.agent/approved.md`, which
+  only the user writes, with `~/.claude/agent-kit/approve.sh`. Both guards refuse agents
+  the file and the script, so an agent cannot approve its own plan; the build loop starts
+  only when the file holds both approvals.
 - The reviewer guard resolves every Read, Grep and Glob path (`..`, double slashes,
   symlinks) and refuses one outside the project; a Glob pattern or Grep file filter may not
   hold `..` or an absolute path.

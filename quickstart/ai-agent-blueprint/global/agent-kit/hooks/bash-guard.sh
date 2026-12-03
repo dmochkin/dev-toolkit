@@ -157,6 +157,12 @@ if project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\\.agent/rul
   deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review."
 fi
 
+# --- Kit projects: the user's approval. Only the user writes it, from their own terminal.
+if command_matches "agent-kit/approve\.sh" \
+   || { project_uses_agent_kit && command_writes_to "(^|[[:space:]/\"'=])\.agent/approved\.md"; }; then
+  deny_tool_call "Agent kit: approving the task list and done checklist is the user's step (bash ~/.claude/agent-kit/approve.sh, from their own terminal). Ask the user."
+fi
+
 # --- Kit projects: the kit's own files (the reviewer's guard and instructions, agents,
 # skills, project rules). The review diff leaves them out, so a change would be unseen.
 kit_files="(^|[[:space:]/\"'=])(\\.claude/(hooks|agents|skills|commands)|\\.claude([[:space:]\"';&|)]|\$)|CLAUDE\\.md|\\.mcp\\.json)"

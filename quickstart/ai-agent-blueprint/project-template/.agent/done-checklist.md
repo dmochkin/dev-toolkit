@@ -3,7 +3,7 @@
 A task is done only when every item is true. Built and approved with the user before work starts.
 Add project-specific items at the bottom.
 
-Approved by user: no
+The user approves it together with the task list (`.agent/approved.md`).
 
 - [ ] Built as written in docs/design.md (or as the user decided, recorded in questions.md).
 - [ ] Every requirement the task lists has a test named after its id

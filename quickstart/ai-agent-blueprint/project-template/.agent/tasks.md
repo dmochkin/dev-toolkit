@@ -1,10 +1,9 @@
 # Task list
 
 Built with the user from docs/prd.md and docs/design.md. No work starts until the user
-has approved this list AND the done checklist (set both lines below to "yes").
-
-Approved by user: no
-Approved on:
+has approved this list AND the done checklist: the user runs
+`bash ~/.claude/agent-kit/approve.sh` in the project, which writes `.agent/approved.md`.
+Agents cannot write that file.
 
 Rules:
 - One module per task, small enough for a short review. One branch per task.

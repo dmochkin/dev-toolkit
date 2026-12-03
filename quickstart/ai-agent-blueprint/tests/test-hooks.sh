@@ -184,6 +184,11 @@ probe H15 ask "rm scripts/requirement-tests.sh"
 probe H15 ask "echo x > .github/workflows/checks.yml"
 probe H15 ask "echo exit 0 > scripts/check-branch-protection.sh"
 probe N7 ask "echo exit 0 > scripts/review-diff.sh"
+probe N14 deny "bash ~/.claude/agent-kit/approve.sh"
+probe N14 deny "bash ~/.claude/agent-kit/approve.sh ."
+probe N14 deny "echo 'Task list: approved' > .agent/approved.md"
+probe N14 deny "cp /tmp/x .agent/approved.md"
+probe N14 allow "cat .agent/approved.md"
 probe N17 allow "grep -n passwd src/auth.py"
 probe N17 allow "git grep -n TODO"
 probe N17 deny "passwd"
@@ -299,6 +304,9 @@ check "H13 allow: write a source file through .." allow "$(decision_of file-guar
 for check_file in scripts/check.sh scripts/scan-secrets.sh scripts/requirement-tests.sh scripts/check-branch-protection.sh scripts/review-diff.sh .github/workflows/checks.yml; do
   check "H15 ask: write $check_file" ask "$(decision_of file-guard.sh "$(file_call Edit "$project/$check_file")")"
 done
+check "N14 deny: write the approval" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.agent/approved.md")")"
+check "N14 deny: edit the approval through .." deny "$(decision_of file-guard.sh "$(file_call Edit "$project/.agent/plans/../approved.md")")"
+check "N14 allow: write the task list" allow "$(decision_of file-guard.sh "$(file_call Edit "$project/.agent/tasks.md")")"
 check "N17 deny: write .mcp.json" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.mcp.json")")"
 check "N17 deny: write .claude/commands/" deny "$(decision_of file-guard.sh "$(file_call Write "$project/.claude/commands/x.md")")"
 check "H15 allow: read scripts/check.sh" allow "$(decision_of file-guard.sh "$(file_call Read "$project/scripts/check.sh")")"
@@ -324,6 +332,19 @@ done
 rm -f "$kit/state/usage.json"
 decision_of usage-recorder.sh '{"tool_response":{"plan":{"status":"unavailable"}}}' >/dev/null
 check "recorder skips an unusable answer" no "$([ -f "$kit/state/usage.json" ] && echo yes || echo no)"
+
+echo "== approve.sh (N14)"
+approve_project="$test_home/approve-project"
+mkdir -p "$approve_project/.agent"
+check "approve: refused without a task list" 1 "$(bash "$kit/approve.sh" "$approve_project" >/dev/null 2>&1; echo $?)"
+printf '# Task list\n## T-01 · Skeleton\n## T-02 · Health\n' > "$approve_project/.agent/tasks.md"
+printf '# Done checklist\n- [ ] Built\n- [ ] Tested\n- [ ] Reviewed\n' > "$approve_project/.agent/done-checklist.md"
+approve_output=$(bash "$kit/approve.sh" "$approve_project" 2>&1)
+check "approve: writes both lines" 2 "$(grep -cE '^(Task list|Done checklist): approved [0-9]{4}-' "$approve_project/.agent/approved.md")"
+check "approve: counts tasks and items" yes "$(grep -q '(2 tasks)' "$approve_project/.agent/approved.md" && grep -q '(3 items)' "$approve_project/.agent/approved.md" && echo yes || echo no)"
+check "approve: says what it approved" yes "$(grep -q 'Approved in' <<<"$approve_output" && echo yes || echo no)"
+printf '# Task list\n' > "$approve_project/.agent/tasks.md"
+check "approve: refused with no tasks" 1 "$(bash "$kit/approve.sh" "$approve_project" >/dev/null 2>&1; echo $?)"
 
 echo "== usage gate"
 stop_file="$test_home/Developer/dev-toolkit/management/STOP.md"

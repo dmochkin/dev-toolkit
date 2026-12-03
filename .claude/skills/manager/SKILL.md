@@ -170,10 +170,15 @@ which gives the same result, and is not carried into later files.
 ### 2.3 Pin check
 
 Run `bash .claude/skills/manager/scripts/pin-check.sh <project>...` with every managed
-project except `missing` ones. It reads the pin files (`requirements*.txt`,
-`pyproject.toml`, the `FROM` lines of `Dockerfile*`, the `image:` lines of the compose files,
-`package.json`) and prints one line per item: project, file, item, version, and `exact` or
-`not exact`.
+project except `missing` ones. It reads the pin files in each project folder and one folder
+down (`requirements*.txt`, `pyproject.toml` with Poetry tables, `Dockerfile*` with their
+`FROM` lines and `pip`, `apt-get` and `apk` installs, the compose files, `package.json`,
+`pom.xml`, `build.gradle(.kts)`) and prints one line per item: project, file, item,
+version, and `exact`, `not exact` or `managed` (a Maven or Gradle dependency whose version
+comes from its parent or BOM, which has a line of its own). It also prints a `read` line
+for every pin file it read, and a `not read` line for a pin file it cannot read (`go.mod`,
+`Cargo.toml`, ...). For a `not read` file, read it yourself and judge its pins the same
+way, or ask the user if you cannot.
 
 Update `management/stack.md`, "Versions" table, from the `exact` lines:
 

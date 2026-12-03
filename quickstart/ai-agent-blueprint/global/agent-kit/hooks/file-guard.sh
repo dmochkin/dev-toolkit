@@ -58,6 +58,13 @@ case "$real_path" in
     deny_tool_call "Agent kit: .agent/rules/ is a copy of dev-toolkit's rules and only the manager writes it (through .agent/rules-incoming/ and take-rules.sh). To change a rule, propose it in the daily review." ;;
 esac
 
+# --- Kit projects: the user's approval of the task list and done checklist. Only the user
+# writes it (approve.sh), so an agent cannot approve its own plan.
+case "$real_path" in
+  "$real_project"/.agent/approved.md)
+    deny_tool_call "Agent kit: .agent/approved.md is the user's approval. Only the user writes it, with ~/.claude/agent-kit/approve.sh. Ask the user to approve." ;;
+esac
+
 # --- Kit projects: the kit's own files in the project: the reviewer's guard and
 # instructions, the agents, the skills and the project rules. The review diff leaves them
 # out, so an agent that changed them would weaken the reviewer unseen. The user edits them.

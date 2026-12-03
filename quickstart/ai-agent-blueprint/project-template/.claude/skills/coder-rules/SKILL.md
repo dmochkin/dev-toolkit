@@ -21,8 +21,10 @@ missing as questions.
 2. Anything unclear or missing: do NOT assume. Write a question (see below) and continue only
    with the parts that do not depend on it. If nothing can continue, stop and report.
 3. Write the code AND its tests. Tests are part of the task, not an extra. Name each test
-   that checks a requirement after its id from `docs/prd.md` (`test_r01_root_answers_hello`,
-   or `R-01` in the test's display name), and check that
+   that checks a requirement after its id from `docs/prd.md`, with two digits: in the test's
+   name (`test_r01_root_answers_hello`, `TestR01Root`) or its display name
+   (`it("R-01 root answers hello")`). A variable or a comment with the id does not count.
+   Check that
    `bash scripts/requirement-tests.sh <the task's requirement ids>` lists them.
 4. Write code that reads clearly without comments: clear names, small functions, no tricks.
    Longer but clearer code is better than short clever code. Add comments that explain WHY

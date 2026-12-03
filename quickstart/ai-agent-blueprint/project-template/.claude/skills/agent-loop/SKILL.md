@@ -12,8 +12,10 @@ Suggested session model: Sonnet (this is routine coordination).
 
 ## 0. Before anything
 1. Call `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch first). Note the numbers.
-2. Check `.agent/tasks.md` and `.agent/done-checklist.md` both say "Approved by user: yes".
-   If not: STOP. Tell the user the list must be built and approved first (`designer` skill).
+2. Check `.agent/approved.md` has both lines, "Task list: approved" and "Done checklist:
+   approved". If not: STOP. Tell the user the list must be built (`designer` skill) and then
+   approved by running `bash ~/.claude/agent-kit/approve.sh` in the project from their own
+   terminal. You cannot approve it, and the kit refuses you that file and script.
 3. Read the newest file in `.agent/plans/`, if any, and carry on from it.
 4. Read `.agent/questions.md`. Use answered questions; note what open ones block.
 5. Mark merged tasks done. You, the orchestrator, are the one who sets a task to `done`; no
