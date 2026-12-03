@@ -163,7 +163,10 @@ Statuses:
   4. Latest release
   5. Release date of the latest release
   6. Used by (repos/projects)
-- Upgrades happen in a planned "stack migration", when all projects move together.
+- Upgrades happen in a planned "stack migration", when all projects move together. The one
+  exception is a security patch (UD-14): a patch release that fixes a published security
+  issue in a version a project uses may go into that project alone, as its own task,
+  between migrations.
 - Starts with the column headers only. Rows are added as projects are loaded with the kit.
 - Also lists the [stack templates](#stack-templates) that exist, per stack, so the user can
   see which to copy into a new project.
@@ -467,11 +470,14 @@ Runs with the daily run.
 
 ### 5. Release check
 
-Runs weekly, after the subscription check, and only if that check passed. Uses web search,
-unless Anthropic's docs or the user say it is outside the subscription. Packages on PyPI
-or npm, and projects with GitHub releases, are looked up in their registry by
-`scripts/release-lookup.sh`, exactly and without web search; the rest (base images, Python
-itself) on their own release pages. It writes only the
+Runs weekly, after the subscription check, and only if that check passed.
+`scripts/release-lookup.sh` looks items up exactly, without web search: packages on PyPI and
+npm, projects with GitHub releases, languages, runtimes and databases on endoflife.date
+(newest release, or the latest patch of the cycle in use), and base images on Docker Hub
+(newest version tag). Only what none of these cover is looked up on its own release page,
+with web search unless Anthropic's docs or the user say it is outside the subscription. For
+each version in use it also looks up the latest patch of the same cycle, and flags a newer
+patch that fixes a published security issue, so the user can decide to take it (UD-14). It writes only the
 "Latest release" and "Release date of the latest release" columns of `management/stack.md`,
 plus any empty "Release date of the version in use", and the line `Last release check:
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the

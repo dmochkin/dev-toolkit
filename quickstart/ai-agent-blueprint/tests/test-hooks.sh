@@ -441,6 +441,10 @@ check "paused: wake-up allowed" allow "$(decision_of usage-gate.sh "$(tool_call 
 echo "== resume gate"
 check "paused + hello: stays paused" note "$(decision_of resume-gate.sh "$(prompt_of "hello")")"
 check "paused + hello: file kept" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+decision_of resume-gate.sh "$(prompt_of "Yes")" >/dev/null
+check "UD-13: paused + 'Yes': stays paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
+decision_of resume-gate.sh "$(prompt_of "resume")" >/dev/null
+check "UD-13: paused + 'resume': stays paused" yes "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "paused + 'Go!': lifted" note "$(decision_of resume-gate.sh "$(prompt_of "Go!")")"
 check "paused + 'Go!': file removed" no "$([ -f "$paused_file" ] && echo yes || echo no)"
 check "not paused: no note" allow "$(decision_of resume-gate.sh "$(prompt_of "hello")")"

@@ -37,7 +37,8 @@ are git-ignored.
 - **Rules:** every file in `rules/` is what project agents work from. Each project keeps a
   copy in its git-ignored `.agent/rules/` folder.
 - **Versions:** take them from `management/stack.md`. Upgrades happen in a planned stack
-  migration, when all projects move together.
+  migration, when all projects move together. A security patch may go into one project on
+  its own, between migrations (UD-14).
 - **Stack templates:** a project commits its own copy, because its checks run in Docker and
   must see the files in a fresh clone. It takes changes in a stack migration.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without

@@ -9,7 +9,7 @@ reused: a changed decision keeps its id, and the id of a removed one is retired 
 new decision goes at the end and takes the next free id. The master copy in dev-toolkit
 always wins; projects get it as a plain copy.
 
-Next free id: UD-12
+Next free id: UD-15
 
 ## UD-01. Budget: zero spend
 
@@ -140,3 +140,44 @@ merge, not for the review.
   GitHub.
 - Decided: 2026-12-03 (review finding L6).
 - Reason: the user's review comes before anything leaves the computer.
+
+## UD-12. Small choices are the one exception to "no assumptions"
+
+Agents do not assume: anything unclear is a question. The one exception is a small choice
+inside a task's code, which the coder makes and logs instead of stopping the run.
+
+- A small choice must meet ALL of these: nothing in the PRD, the design, the rules or an
+  answer settles it; it is easy to undo and stays inside the task's code (no public
+  interface or API, data format, database schema, stored data, dependency, or setting the
+  user sets); and it has no effect on security, secrets, cost or usage, licences, or
+  anything the user sees that the spec describes. When in doubt, it is a question.
+- Each one is logged in `.agent/questions.md` ("Small choices made", `C-` numbers) and named
+  in its commit message. The orchestrator checks it qualifies and lists the task's small
+  choices when the branch is ready, so the user can turn any into a question.
+- The designer never uses it: design gaps are always questions.
+- Decided: 2026-12-03 (review finding L6).
+- Reason: an unattended run should not stop on a choice that costs nothing to change, and
+  the user still sees every one.
+
+## UD-13. Only "go" or "continue" lifts a pause
+
+A paused project resumes when the user answers "go" or "continue" (also "go ahead",
+"continue work"), or on the night wake-up. "Yes" and "resume" do not lift a pause.
+
+- Decided: 2026-12-03 (review finding L6).
+- Reason: "yes" answers many other questions, so it could lift a pause the user did not
+  mean to lift.
+
+## UD-14. A security patch may go into one project between stack migrations
+
+Upgrades happen in a planned stack migration, when all projects move together. The one
+exception: a patch release that fixes a published security issue in a version a project
+uses may go into that project alone, as its own task, before the next migration.
+
+- The weekly release check looks up the latest patch of each version in use and flags
+  security patches in the recommendations; the user decides whether a project takes one.
+- Only the patch release of the cycle in use: no new minor or major version, and nothing
+  that is not a security fix.
+- Decided: 2026-12-03 (review finding Z5).
+- Reason: a known security issue should not wait for a planned migration, and a patch
+  release in the same cycle rarely changes behaviour.

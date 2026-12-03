@@ -11,6 +11,7 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 ## How to work
 - One topic at a time. Ask short questions; offer options with a recommendation and why.
 - Never fill a gap with an assumption. If the user has not decided, it stays an open question.
+  The small-choice exception (UD-12) is for code inside a task, never for the design.
 - Write decisions down as you go, in the "Decisions" table of `docs/design.md`.
 - Show each document to the user and get their explicit approval before moving on.
 

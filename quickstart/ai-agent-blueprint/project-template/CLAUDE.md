@@ -9,9 +9,21 @@ except the reviewer (it works without this file on purpose).
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
   recurring job the user set up and can stop at any time (today: the dev-toolkit
   manager's daily and weekly runs). Agents never create or change scheduled
-  tasks themselves.
-- ASSUMPTIONS ARE NOT ALLOWED. If anything is unclear, write a question in
-  `.agent/questions.md` (format is in that file) and show it in the session too.
+  tasks themselves. The one exception is the build loop's one-time wake-up after a usage
+  pause (`CronCreate`, agent-loop section 4): it fires once, sends only
+  `AGENT-KIT-AUTO-RESUME`, and ends with the session.
+- No assumptions, with one narrow exception (UD-12). If anything is unclear, write a
+  question in `.agent/questions.md` (format is in that file) and show it in the session too.
+- The exception, a small choice: you may pick yourself only when ALL of these hold.
+  - Nothing settles it: not `docs/prd.md`, `docs/design.md`, `.agent/rules/` or an answer.
+  - It is easy to undo and stays inside the task's code: no public interface or API, data
+    format, database schema, stored data, dependency, or setting the user sets.
+  - It has no effect on security, secrets, cost or usage, licences, or anything the user
+    sees that the spec describes.
+
+  Examples: a private helper's name, the order of independent steps, a log message's
+  wording, test data values. Log every small choice (`.agent/questions.md`, "Small choices
+  made") and name it in the commit message. When in doubt, it is a question.
 - If blocked: continue other work that does not depend on the answer. If nothing can
   continue: FULL STOP, list the open questions, and wait.
 - The rules in `.agent/rules/` (`coding-style.md`, `user-decisions.md`) are settled.

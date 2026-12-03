@@ -625,6 +625,18 @@ check "github: prerelease is not stable" "not found" "$(lookup github x/beta | c
 check "unknown package: not found" "not found" "$(lookup pypi nothing-here | cut -d: -f1)"
 check "not found exits 1" 1 "$(lookup pypi nothing-here >/dev/null; echo $?)"
 check "unknown registry: not found" "not found" "$(lookup dockerhub python | cut -d: -f1)"
+
+echo "== release-lookup.sh: base images and runtimes (Z5)"
+real_fixtures="$(cd "$(dirname "$0")" && pwd)/fixtures/release-lookup"
+real_lookup() { RELEASE_LOOKUP_FIXTURES="$real_fixtures" bash "$scripts/release-lookup.sh" "$@"; }
+check "endoflife: newest cycle" "3.15.2${tab}2026-10-25" "$(real_lookup endoflife python)"
+check "endoflife: latest patch of a cycle" "3.14.10${tab}2026-10-25" "$(real_lookup endoflife python 3.14)"
+check "endoflife: unknown cycle" "not found" "$(real_lookup endoflife python 0.9 | cut -d: -f1)"
+check "docker: newest version tag, pre-release skipped" "3.15.2${tab}2026-12-02" "$(real_lookup docker python)"
+check "docker: with a variant" "3.15.2${tab}2026-11-27" "$(real_lookup docker python slim)"
+check "docker: unknown variant" "not found" "$(real_lookup docker python nothing | cut -d: -f1)"
+check "docker: odd variant refused" "not found" "$(real_lookup docker python '../x' | cut -d: -f1)"
+check "docker: no errors" "" "$(real_lookup docker python slim 2>&1 >/dev/null)"
 check "odd package name: not found" "not found" "$(lookup pypi '../../etc' | cut -d: -f1)"
 
 echo

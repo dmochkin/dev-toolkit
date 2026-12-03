@@ -54,6 +54,8 @@ blocks. If none can start: FULL STOP (section 6).
      set it to `blocked` (with the question's number) and move to the next task that can.
      When the answer comes, set it back to `in progress` and carry on.
    - Checks failed: send it back to the coder. Broken code never goes to the reviewer.
+   - Small choices: check each one against the coder rules ("Small choices", UD-12). One
+     that does not qualify becomes a question, and the coder undoes it.
 5. Review loop (section 3).
 6. Spec check. The reviewer judges readability blind, so the check against the spec is
    yours: run `bash scripts/requirement-tests.sh <the task's requirement ids>`. A
@@ -63,7 +65,8 @@ blocks. If none can start: FULL STOP (section 6).
    coder as a finding.
 7. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
 8. Set the task to `ready to merge`. Write the work log entry (section 5). Tell the user the
-   branch is ready for their review. The user reviews it locally (UD-11), then pushes it,
+   branch is ready for their review, and list the task's small choices (C numbers, each in
+   one line), so the user can turn any of them into a question. The user reviews it locally (UD-11), then pushes it,
    opens a pull request and merges it on GitHub once the checks pass, or sends it back. You set it to `done` once it is merged (section 0, step 5).
 9. After a whole module is approved by the user: run a retrospective with the user
    (section 7) before starting the next module.

@@ -277,13 +277,27 @@ If anything has moved outside the subscription, do these in this order, because 
 
 ### 3.2 Release check
 
-Use web search, unless Anthropic's docs or the user say it is outside the subscription.
-
 For each item in `management/stack.md`, find the latest stable release and its official
-release date. For a package on PyPI or npm, or a project that publishes GitHub releases, run
-`bash .claude/skills/manager/scripts/release-lookup.sh <pypi|npm|github> <name>`: the
-registry answers exactly, with no web search. For anything else (base images, Python
-itself), or when the script prints `not found:`, use the project's own release page. Write only the "Latest release" column and
+release date with `bash .claude/skills/manager/scripts/release-lookup.sh <registry> <name>`.
+It answers exactly, with no web search:
+
+- `pypi <package>`, `npm <package>`, `github <owner>/<repo>`.
+- `endoflife <product>` for languages, runtimes and databases (`python`, `nodejs`,
+  `postgresql`, ...); add the cycle in use (`endoflife python 3.14`) for its latest patch.
+- `docker <image> [<variant>]` for a base image (`docker python slim`). Its date is when the
+  tag was last pushed, not the release date: take the date from `endoflife` when the product
+  is listed there.
+
+Only when the script prints `not found:`, use the project's own release page, with web
+search unless Anthropic's docs or the user say it is outside the subscription.
+
+Security patches (UD-14): for each version in use, also look up the latest patch of its
+cycle (`endoflife <product> <cycle>`, or the registry's newer patch releases). If a newer
+patch fixes a published security issue (the release notes or a security advisory say so,
+with its id, such as a CVE), list it under "Security patches" in the release-check file
+and in "To do" of today's recommendations: the item, the project, the version in use, the
+patch, and the advisory's id and URL. The user decides whether that project takes it on its
+own, as a task, before the next stack migration. Write only the "Latest release" column and
 its "Released" date, plus any empty "Released" date of a version in use. Never remove rows,
 and never edit any other column or text. Then set the
 line `Last release check: YYYY-MM-DD` under the "Versions" heading.
