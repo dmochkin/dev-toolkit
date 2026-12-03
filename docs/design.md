@@ -423,3 +423,9 @@ What the docs said on 2026-12-02:
 - Kit change: the kit's agents write `.agent/to-manager/status.md` and the daily reviews in
   `.agent/to-manager/daily-reviews/` (see
   [Project status file](#project-status-file)). The user edits the kit.
+- Kit change: the kit's `bash-guard.sh` refuses commits, merges, rebases, cherry-picks and
+  hard resets while a project is on `main`, because `main` changes only through a pull
+  request the user merges on GitHub. The user edits the kit.
+
+The exact edits for all of these are in the user's recommendations file of 2026-12-02,
+approved on that day.
