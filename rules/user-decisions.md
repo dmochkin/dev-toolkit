@@ -9,7 +9,7 @@ reused: a changed decision keeps its id, and the id of a removed one is retired 
 new decision goes at the end and takes the next free id. The master copy in dev-toolkit
 always wins; projects get it as a plain copy.
 
-Next free id: UD-11
+Next free id: UD-12
 
 ## UD-01. Budget: zero spend
 
@@ -129,3 +129,14 @@ credentials.
 - Decided: 2026-12-02.
 - Reason: GitHub enforces it for every client, which no local check can do; checking it
   before work starts makes sure that guarantee is really there.
+
+## UD-11. The user reviews code locally, before pushing
+
+The user reviews each branch on their own computer (its diff against `main`), and only then
+pushes it, opens a pull request and merges it on GitHub. The pull request is for CI and the
+merge, not for the review.
+
+- Agents never read or write pull requests; nothing in the kit depends on a review on
+  GitHub.
+- Decided: 2026-12-03 (review finding L6).
+- Reason: the user's review comes before anything leaves the computer.

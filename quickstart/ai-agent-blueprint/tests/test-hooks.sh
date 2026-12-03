@@ -329,6 +329,18 @@ for input in "$as_object" "$as_text_blocks"; do
   check "recorder extra usage" false "$(jq -r .extra_usage_enabled "$kit/state/usage.json")"
   check "recorder reset time" "$(jq -n '"2026-11-30T20:40:00Z" | fromdateiso8601')" "$(jq -r .five_hour_resets_at "$kit/state/usage.json")"
 done
+# Z3: a real answer of the usage tool, saved on 2026-12-03 (only its "plan" part; the
+# "context" part is about one session). If the tool's answer changes shape, this fails.
+real_answer=$(cat "$(dirname "$0")/fixtures/get-usage-2026-12-03.json")
+for input in "$(jq -nc --argjson r "$real_answer" '{tool_name: "x", tool_response: $r}')" \
+             "$(jq -nc --arg r "$real_answer" '{tool_name: "x", tool_response: [{type: "text", text: $r}]}')"; do
+  rm -f "$kit/state/usage.json"
+  check "Z3 real answer: recorder adds a note" note "$(decision_of usage-recorder.sh "$input")"
+  check "Z3 real answer: five-hour" 15 "$(jq -r .five_hour_percent "$kit/state/usage.json")"
+  check "Z3 real answer: weekly, all models" 13 "$(jq -r .seven_day_percent "$kit/state/usage.json")"
+  check "Z3 real answer: extra usage off" false "$(jq -r .extra_usage_enabled "$kit/state/usage.json")"
+  check "Z3 real answer: weekly reset" "$(jq -n '"2026-12-06T11:00:00Z" | fromdateiso8601')" "$(jq -r .seven_day_resets_at "$kit/state/usage.json")"
+done
 rm -f "$kit/state/usage.json"
 decision_of usage-recorder.sh '{"tool_response":{"plan":{"status":"unavailable"}}}' >/dev/null
 check "recorder skips an unusable answer" no "$([ -f "$kit/state/usage.json" ] && echo yes || echo no)"
@@ -388,9 +400,13 @@ set_usage 50 30 60 false
 check "50%: command allowed" allow "$(decision_of usage-gate.sh "$(bash_call "ls")")"
 set_usage 50 30 2000 false
 check "stale reading refused" deny "$(decision_of usage-gate.sh "$(tool_call Grep)")"
-set_usage 75 30 300 false
-check "75%, 5 min old: edit refused" deny "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
-check "75%, 5 min old: read allowed" allow "$(decision_of usage-gate.sh "$(file_call Read "$project/src/a.js")")"
+set_usage 50 30 400 false
+check "Z2: a reading over 5 minutes old is refused" deny "$(decision_of usage-gate.sh "$(tool_call Grep)")"
+set_usage 50 30 250 false
+check "Z2: a reading under 5 minutes old is fine" allow "$(decision_of usage-gate.sh "$(tool_call Grep)")"
+set_usage 75 30 240 false
+check "75%, 4 min old: edit refused" deny "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
+check "75%, 4 min old: read allowed" allow "$(decision_of usage-gate.sh "$(file_call Read "$project/src/a.js")")"
 set_usage 30 75 30 false
 check "75% weekly, fresh: edit allowed" allow "$(decision_of usage-gate.sh "$(file_call Edit "$project/src/a.js")")"
 set_usage 78 10 10 false

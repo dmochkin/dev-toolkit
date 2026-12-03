@@ -1,6 +1,7 @@
 # dev-toolkit design
 
-Status: in use. Everything described here exists and works today.
+Status: in use. Everything described here is on `main` and tested by its scripts. Not yet
+proven in real use: the manager's daily jobs have not run against a real managed project.
 
 ## Purpose
 
@@ -309,6 +310,8 @@ until the user approves it.
 - A run starts only if both the 5-hour and the weekly usage window are at 70% or below,
   the reading is fresh and extra usage is off (`scripts/usage-ok.sh`). Above that, it does
   not start, so it is not cut off half way.
+- The kit's usage gate applies to every session in dev-toolkit or one of its worktrees, the
+  user's own sessions included: the user chose this on 2026-12-03, for now.
 - The kit's usage gate applies to every session in dev-toolkit, as it does in kit projects:
   no fresh usage reading or extra usage on means every tool is refused, and 80% is a hard
   stop. dev-toolkit has no `.agent/` folder, so the gate refuses there but never pauses.

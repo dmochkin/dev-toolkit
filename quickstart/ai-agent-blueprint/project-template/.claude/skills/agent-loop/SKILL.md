@@ -63,8 +63,8 @@ blocks. If none can start: FULL STOP (section 6).
    coder as a finding.
 7. Go through `.agent/done-checklist.md` for the task. Anything not true goes back to the coder.
 8. Set the task to `ready to merge`. Write the work log entry (section 5). Tell the user the
-   branch is ready for their review. The user approves, pushes and merges it on GitHub, or
-   sends it back. You set it to `done` once it is merged (section 0, step 5).
+   branch is ready for their review. The user reviews it locally (UD-11), then pushes it,
+   opens a pull request and merges it on GitHub once the checks pass, or sends it back. You set it to `done` once it is merged (section 0, step 5).
 9. After a whole module is approved by the user: run a retrospective with the user
    (section 7) before starting the next module.
 

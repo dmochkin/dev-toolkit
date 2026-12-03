@@ -73,6 +73,10 @@ works with the user on the PRD, the design, the project setup, the runbook, the 
 task list and the done checklist. When the designer asks for versions, answer from
 `management/stack.md`. If nothing similar is listed there, you draft the version.
 
+The designer writes `scripts/check.sh` so that it passes before any code exists, and
+commits the design on a design branch. Review it locally, push it, open a pull request and
+merge it once the "checks" job passes; the build starts from `main`.
+
 ### 3. Copy the stack templates
 
 Once the design has chosen the stack, copy its starting files into the project's repo root.

@@ -43,13 +43,18 @@ ask, propose and explain; they decide. Nothing here is automated. Suggested mode
 5. **README**: the public basics.
 6. **Task list** (`.agent/tasks.md`) and **done checklist** (`.agent/done-checklist.md`):
    build both with the user from the PRD and design. One module per task, small enough for a
-   short review, with dependencies and the PRD requirement ids it builds. The user approves both by running `bash ~/.claude/agent-kit/approve.sh` in the project
-   from their own terminal; you cannot approve them (the kit refuses you).
+   short review, with dependencies and the PRD requirement ids it builds. The user
+   approves both by running `bash ~/.claude/agent-kit/approve.sh` in the project from their
+   own terminal; you cannot approve them (the kit refuses you).
 7. **Commit** the PRD, the design, the README, `scripts/check.sh` and any stack templates on
-   the design branch. The pre-commit hook runs `scripts/check.sh`, so it must pass first; if
-   it cannot pass yet, tell the user why and leave the commit to them. Never push.
-8. Tell the user the design is ready: they push the design branch, open a pull request and
-   merge it, and then start the build with the `agent-loop` skill when they want. The build
+   the design branch. Write `scripts/check.sh` so that it passes now, before any code
+   exists: the pre-commit hook runs it, and CI runs it again on the design pull request,
+   whose `checks` job must pass before it can merge (UD-10). For example, skip the test run
+   while there are no test files, or count the test runner's "no tests found" as a pass;
+   lint still runs. Once the first task adds code and tests, the full checks apply. Never
+   push.
+8. Tell the user the design is ready: they review the design branch locally, push it, open
+   a pull request and merge it once the checks pass, and then start the build with the `agent-loop` skill when they want. The build
    branches from `main`, so the design must be merged first. Do not start it yourself. Set
    `.agent/to-manager/status.md` to `ready to build`, with today's date.
 

@@ -90,10 +90,13 @@ done
 decisions="$repo/rules/user-decisions.md"
 for decision in "UD-06. Rules are distributed by plain overwrite" "UD-07. Spec check by requirement ids" \
                 "UD-08. The weekly subscription check may stop all work" "UD-09. The kit runs on macOS and Linux" \
-                "UD-10. Branch protection on main, checked before work starts"; do
+                "UD-10. Branch protection on main, checked before work starts" \
+                "UD-11. The user reviews code locally, before pushing"; do
   check "decision recorded: $decision" yes "$(grep -qF "## $decision" "$decisions" && echo yes || echo no)"
 done
 check "every 2026-12-02 decision has a reason" 5 "$(awk '/^## UD-(06|07|08|09|10)\./ { id = $2 } id && /^- Reasons?:/ { n++; id = "" } END { print n }' "$decisions")"
+check "UD-11 has a reason" yes "$(awk '/^## UD-11\./ { inside = 1 } inside && /^- Reason/ { print "yes"; exit }' "$decisions")"
+check "UD-10 records the GitHub plan" yes "$(grep -q 'user has GitHub Pro' "$decisions" && echo yes || echo no)"
 check "Windows is recorded as a future improvement" yes "$(grep -q 'Windows is a future improvement' "$decisions" && echo yes || echo no)"
 check "discarded list is keyed by id" yes "$(grep -q '^| Id | Date and time | File | Old wording | New wording |' "$discarded" && echo yes || echo no)"
 check "re-proposals are a set of rows" yes "$(grep -q '^| Id | Project | Source date |' "$discarded" && echo yes || echo no)"
