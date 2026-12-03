@@ -7,7 +7,8 @@ described below do not exist yet. Each section says what exists today.
 
 dev-toolkit is the master of the shared rules, stack and agent kit for every project in
 `~/Developer`. It is a private git repo; the user pushes it. It will likely go public later,
-as a portfolio item, so it never holds secrets.
+as a portfolio item, so it never holds secrets, and files that describe the user's own
+projects are git-ignored (see [management/](#management)).
 
 ## Ownership
 
@@ -32,10 +33,12 @@ dev-toolkit/
 │   ├── coding-style.md
 │   └── user-decisions.md
 ├── management/
-│   ├── projects.md
-│   ├── stack.md
+│   ├── projects.md          git-ignored
+│   ├── projects-sample.md
+│   ├── stack.md             git-ignored
+│   ├── stack-sample.md
 │   ├── discarded-rules.md
-│   └── recommendations/
+│   └── recommendations/     git-ignored
 └── quickstart/
     ├── ai-agent-blueprint/
     └── stack-templates/
@@ -47,7 +50,7 @@ dev-toolkit/
 | --- | --- | --- |
 | `README.md` | What dev-toolkit is and how it is used. | The first file anyone opens. |
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
-| `.gitignore` | Keeps `management/recommendations/` out of git. | |
+| `.gitignore` | Keeps `management/recommendations/`, `management/projects.md` and `management/stack.md` out of git. | They describe the user's own projects, and dev-toolkit may go public. |
 | `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
 | `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. The manager's own files go here once it is designed. |
@@ -70,6 +73,13 @@ Decisions the user has accepted for all projects, each with its reasons and sour
 and agents read it so they stop re-raising settled points.
 
 ## management/
+
+`projects.md` and `stack.md` describe the user's own projects, so they are git-ignored.
+`projects-sample.md` and `stack-sample.md` are their public views: the same layout, filled
+with an example project. The samples change only when the layout changes. If the real files
+are lost, the manager rebuilds them on its next run from the projects themselves (see
+[Internal stack check](#3-internal-stack-check), [Project list](#4-project-list) and
+[Market check](#5-market-check)).
 
 ### projects.md
 
@@ -179,7 +189,7 @@ and the lint config it runs cannot drift apart.
 - More are added from projects: when a project writes a good starting file for its stack,
   such as a `Dockerfile`, `compose.yaml`, `.dockerignore` or `check.sh`, its daily review
   offers it. Once the user approves it, it goes into `stack-templates/<stack>/` and is listed
-  in `management/stack.md`.
+  in `management/stack.md` and `management/stack-sample.md`.
 
 Each project commits its own copy in its repo, because `check.sh` runs in Docker and must
 see the config in a fresh clone. Projects take changes to these files on stack migration
@@ -381,7 +391,6 @@ What the docs said on 2026-12-02:
 - Kit change: the kit's `usage-gate.sh` refuses every tool call, in every session, while
   `~/Developer/dev-toolkit/management/STOP.md` exists (see
   [Subscription check](#6-subscription-check)). The user edits the kit.
-- Before dev-toolkit goes public: decide whether `management/projects.md` stays in git.
 - Kit change: the kit's agents write `.agent/to-manager/status.md` and the daily reviews in
   `.agent/to-manager/daily-reviews/` (see
   [Project status file](#project-status-file)). The user edits the kit.

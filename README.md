@@ -10,8 +10,8 @@ A private repo, likely to go public later; it never holds secrets.
 | `USER-AGENTS-STARTUP.md` | Start a new project with the agent kit, step by step, by hand. |
 | `rules/coding-style.md` | Write and review code. Reviewers judge code against it, not their own taste. |
 | `rules/user-decisions.md` | Check what is already settled for all projects before raising it again. |
-| `management/projects.md` | See which projects are managed and where each one stands. |
-| `management/stack.md` | Pick the exact version of every tool, package and base image. |
+| `management/projects.md` | See which projects are managed and where each one stands. Git-ignored; `projects-sample.md` shows its layout. |
+| `management/stack.md` | Pick the exact version of every tool, package and base image. Git-ignored; `stack-sample.md` shows its layout. |
 | `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
 | `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
 | `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
