@@ -286,6 +286,20 @@ check "settings allow the check" 1 "$(jq '[.permissions.allow[] | select(. == "B
 check "setup reports the check" yes "$(grep -q 'Branch protection: not checked yet' <<<"$(bash "$template/setup-project.sh" "$work_folder/bp-setup")" && echo yes || echo no)"
 check "review diff names the check as a check file" yes "$(grep -q 'scripts/check-branch-protection.sh' "$project/scripts/review-diff.sh" && echo yes || echo no)"
 
+echo "== setup by project name"
+name_home="$work_folder/name-home"
+name_output=$(HOME="$name_home" bash "$template/setup-project.sh" my-app 2>&1)
+named="$name_home/Developer/my-app"
+check "a bare name makes ~/Developer/<name>" yes "$([ -f "$named/CLAUDE.md" ] && echo yes || echo no)"
+check "setup copies the rules" yes "$([ -f "$named/.agent/rules/coding-style.md" ] && [ -f "$named/.agent/rules/user-decisions.md" ] && echo yes || echo no)"
+rules_repo="$(cd "$template/../../.." && pwd)"
+if git -C "$rules_repo" rev-parse --verify --quiet main >/dev/null; then
+  check "rules are main's copy" yes "$(git -C "$rules_repo" show main:rules/user-decisions.md | cmp -s - "$named/.agent/rules/user-decisions.md" && echo yes || echo no)"
+fi
+check "setup reports the rules" yes "$(grep -q 'rule files to .agent/rules/' <<<"$name_output" && echo yes || echo no)"
+check "rules are not committed" no "$(git -C "$named" ls-files .agent/rules | grep -q . && echo yes || echo no)"
+check "a bad name is refused" refused "$(HOME="$name_home" bash "$template/setup-project.sh" 'bad name!' >/dev/null 2>&1 && echo made || echo refused)"
+
 echo "== reviewer guard"
 guard_decision() {
   (cd "$project" && CLAUDE_PROJECT_DIR="$project" bash .claude/hooks/reviewer-guard.sh <<<"$1") \

@@ -18,14 +18,19 @@ to undo the run. Start a new session afterwards, so the guards take effect.
 
 ## For each new project
 
-### 1. Create the project from the kit
+### 1. Create the project
 
 ```bash
-bash quickstart/ai-agent-blueprint/project-template/setup-project.sh ~/Developer/<project>
+bash quickstart/ai-agent-blueprint/project-template/setup-project.sh <project>
 ```
 
-This copies the kit's project files, never overwriting a file that already exists, and adds
-the kit's lines to `.gitignore`, including `.agent/`. If the folder has no git repository, it
+A bare name makes `~/Developer/<project>`; a path with a `/` uses that folder, new or
+existing. The script copies the kit's project files, never overwriting a file that already
+exists, and adds the kit's lines to `.gitignore`, including `.agent/`. It copies
+dev-toolkit's rules (`coding-style.md` and `user-decisions.md`) into `.agent/rules/` from
+`main`, the same copy the manager distributes; they are not committed, because `.agent/`
+is git-ignored. If your local `main` differs from GitHub's, it warns: update `main` and run
+it again. If the folder has no git repository, it
 creates one on `main`. In a repository with no commits yet, it commits the kit files as the
 first commit on `main`, so task branches have a base. Then it turns on the pre-commit hook
 (secret scan and `scripts/check.sh`).
@@ -55,24 +60,14 @@ deletion, and require the "checks" job. The build loop runs
 protected (UD-10). It reads the protection through `gh`, so install the GitHub CLI and run
 `gh auth login` once. Setup with no remote yet only says the check is pending.
 
-### 2. Copy the rules
-
-```bash
-mkdir -p ~/Developer/<project>/.agent/rules
-cp rules/*.md ~/Developer/<project>/.agent/rules/
-```
-
-The project's agents work from these copies: `coding-style.md` and `user-decisions.md`.
-They are not committed, because `.agent/` is git-ignored.
-
-### 3. Design the project
+### 2. Design the project
 
 Open a session in `~/Developer/<project>` on Opus and use the `designer` skill. The designer
 works with the user on the PRD, the design, the project setup, the runbook, the README, the
 task list and the done checklist. When the designer asks for versions, answer from
 `management/stack.md`. If nothing similar is listed there, you draft the version.
 
-### 4. Copy the stack templates
+### 3. Copy the stack templates
 
 Once the design has chosen the stack, copy its starting files into the project's repo root.
 The "Stack templates" list in `management/stack.md` shows which templates exist.
@@ -84,12 +79,12 @@ cp quickstart/stack-templates/python/ruff.toml ~/Developer/<project>/
 
 The project commits its copy.
 
-### 5. Add the project to dev-toolkit
+### 4. Add the project to dev-toolkit
 
 Add a section for the project to `management/projects.md`, using the fields in
 [docs/design.md](docs/design.md#projectsmd).
 
-### 6. Start the build
+### 5. Start the build
 
 When the task list and the done checklist are approved, the user starts the build loop in the
 project with the `agent-loop` skill.
