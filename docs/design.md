@@ -278,7 +278,8 @@ then, no project has `.agent/to-manager/`.
   beginning, so everything it writes is checked against the current state. A missed run
   needs no catch-up for the same reason: the next run reads the current state.
 - The manager commits to dev-toolkit on its own branch, `manager/YYYY-MM-DD`, made from
-  `main`, never on `main`. The user reviews the branch and merges it.
+  `main`, never on `main`. The user pushes the branch, opens a pull request, reviews it and
+  merges it on GitHub.
 - When a run ends, the manager sends one notification through the kit's notifier, with the
   number of recommendation items waiting.
 
