@@ -8,7 +8,7 @@ changes and is never reused: a changed rule keeps its id, and the id of a remove
 retired for good. A new rule goes at the end of its section and takes the next free id.
 The master copy in dev-toolkit always wins; projects get it as a plain copy.
 
-Next free id: CS-22
+Next free id: CS-35
 
 ## 1. Convention first
 - CS-01: The baseline is always the common convention of the project's stack and language:
@@ -32,6 +32,18 @@ Next free id: CS-22
 - CS-07: A function's name says what it does, so it needs no comment
    (`serve_until_interrupted`, not `run` + "# Ctrl+C is normal").
 - CS-08: Comments say why, never who decided ("user decision" is not a reason).
+- CS-22: No dead code, commented-out code or debug prints in a commit. A TODO names its task
+   (`TODO(T-07)`); anything else is a question in `.agent/questions.md`.
+   Why: git keeps the history, and a TODO without a task is never done.
+- CS-23: Return early. Handle the error and edge cases first with guard clauses, so the main
+   path is not nested inside them.
+   Why: the reader sees the normal case at the left edge, not three `if`s deep.
+- CS-24: A number or string with a meaning gets a named constant (`MAX_RETRIES = 3`, not a
+   bare `3`). Obvious values such as `0`, `1` or an empty string stay as they are.
+   Why: the name says what the value is for, and it changes in one place.
+- CS-25: Build only what the task needs: no options, parameters, layers or abstractions "for
+   later".
+   Why: unused code still has to be read, tested and kept working, and later rarely comes.
 
 ## 3. Names say plainly what things are
 - CS-09: Values are nouns (`BIND_HOST`, `DEFAULT_PORT`). Yes/no flags read like statements
@@ -56,6 +68,11 @@ Next free id: CS-22
    in JUnit).
 - CS-17: Settle a disputed finding by running something (a test, the library source, a loop of
    runs), never by argument.
+- CS-26: Tests are deterministic. No real network, clock, randomness or `sleep`: pass them in,
+   or fix them (a fixed date, a seed, a local fake server).
+   Why: a test that sometimes fails teaches everyone to ignore failures.
+- CS-27: Every behaviour that can fail gets a test for its failure, not only for its happy path.
+   Why: error paths run rarely, so a test is the only place they are sure to run.
 
 ## 5. Versions
 - CS-18: Pin every version exactly: packages, base images and tools. No moving tags
@@ -67,6 +84,31 @@ Next free id: CS-22
 - CS-20: All installs (image pulls, packages, tools) happen in a setup step before any coding task.
 - CS-21: Runbook and README describe only what exists and works today.
 
+## 7. Errors
+- CS-28: Never swallow an error: no `except: pass`, no empty `catch`. Catch only the errors you
+   can handle, by their narrowest type, and let the rest fail loudly.
+   Why: a hidden error turns into wrong data or a failure far from its cause.
+- CS-29: An error message says what failed and with which value
+   (`port 80000 is out of range 1-65535`, not `invalid input`).
+   Why: the reader can fix it from the message alone, without a debugger.
+- CS-30: Check input where it enters (a request, a file, an environment variable, a command-line
+   argument), then trust it inside the code.
+   Why: one check at the edge beats the same check scattered through every function.
+
+## 8. Tools, shell and logs
+- CS-31: The formatter and the linter in `scripts/check.sh` decide formatting. Reviewers do not
+   comment on what they settle.
+   Why: formatting is then never argued, and reviews spend their time on meaning.
+- CS-32: A lint suppression is as narrow as it can be (one line, one rule) and says why
+   (`# noqa: S603 - the command is fixed, no user input`).
+   Why: a bare suppression hides the next real problem on the same line.
+- CS-33: Shell scripts quote every variable (`"$file"`) and pass `shellcheck`.
+   Why: an unquoted variable breaks on spaces and empty values, and shellcheck finds what
+   review misses.
+- CS-34: Diagnostic logs go through the language's logger, never `print`, and never hold
+   secrets or personal data. A command-line tool's output to its user is not a log.
+   Why: log levels can be turned down, and logs are copied to places secrets must not go.
+
 ## Changelog
 - 2026-12-01: first draft, from the hello-world agent-kit test (T-01 review).
 - 2026-12-01: section 4, the user's test rules: one named test per behaviour, helpers only
@@ -77,3 +119,6 @@ Next free id: CS-22
 - 2026-12-02: rule 5.2, versions come from the project's pin files (stack list no longer
   copied into projects).
 - 2026-12-02: every rule has a stable id (CS-01 to CS-21) instead of a number that moves.
+- 2026-12-18: CS-22 to CS-34: dead code, early returns, named constants, nothing "for later",
+  deterministic tests, failure-path tests, and new sections 7 (errors) and 8 (tools, shell
+  and logs). New rules carry a "Why" line.

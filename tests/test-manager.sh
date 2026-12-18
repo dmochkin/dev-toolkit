@@ -280,9 +280,9 @@ git -C "$toolkit" remote remove origin
 
 echo "== distribute.sh"
 git -C "$toolkit" checkout -q -b manager/2026-12-03 main
-echo "- CS-24: approved today, not merged yet" >> "$toolkit/rules/coding-style.md"
-git -C "$toolkit" commit -q -am "Apply CS-24"
-echo "- CS-25: not even committed" >> "$toolkit/rules/coding-style.md"
+echo "- CS-997: approved today, not merged yet" >> "$toolkit/rules/coding-style.md"
+git -C "$toolkit" commit -q -am "Apply CS-997"
+echo "- CS-998: not even committed" >> "$toolkit/rules/coding-style.md"
 mkdir -p "$app/.agent/rules" "$app/.agent/rules-incoming"
 echo "rules the running task works under" > "$app/.agent/rules/coding-style.md"
 echo "- CS-99: an old staged copy" > "$app/.agent/rules-incoming/coding-style.md"
@@ -292,8 +292,8 @@ check "project gets main's coding style, byte for byte" yes \
   "$(git -C "$toolkit" show main:rules/coding-style.md | cmp -s - "$staged/coding-style.md" && echo yes || echo no)"
 check "project gets main's decisions" yes \
   "$(git -C "$toolkit" show main:rules/user-decisions.md | cmp -s - "$staged/user-decisions.md" && echo yes || echo no)"
-check "unmerged rule not distributed" no "$(grep -q CS-24 "$staged/coding-style.md" && echo yes || echo no)"
-check "uncommitted rule not distributed" no "$(grep -q CS-25 "$staged/coding-style.md" && echo yes || echo no)"
+check "unmerged rule not distributed" no "$(grep -q CS-997 "$staged/coding-style.md" && echo yes || echo no)"
+check "uncommitted rule not distributed" no "$(grep -q CS-998 "$staged/coding-style.md" && echo yes || echo no)"
 check "old staged copy overwritten" no "$(grep -q CS-99 "$staged/coding-style.md" && echo yes || echo no)"
 check "rules of the running task untouched" "rules the running task works under" "$(cat "$app/.agent/rules/coding-style.md")"
 check "no temporary files left" "" "$(ls -A "$staged" | grep tmp)"
