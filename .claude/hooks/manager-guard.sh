@@ -1,6 +1,7 @@
 #!/bin/bash
-# PreToolUse hook that runs only while the manager works: the manager skill and the
-# manager-opus agent set it in their frontmatter. The kit's global guards still run too.
+# PreToolUse hook that runs only while the manager works: the manager-daily and
+# manager-weekly skills and the manager-opus agent set it in their frontmatter. The kit's
+# global guards still run too.
 #
 # The manager is the one agent that reaches outside its own folder, so its reach is
 # enforced here, not only written in its skill:
@@ -66,7 +67,7 @@ session_cwd=$(jq -r '.cwd // ""' <<<"$hook_input")
 [ -n "$session_cwd" ] || session_cwd="$toolkit_dir"
 developer_dir=$(dirname "$toolkit_dir")
 today=$(date +%Y-%m-%d)
-scripts_folder='.claude/skills/manager/scripts'
+scripts_folder='.claude/manager/scripts'
 
 check_file_write() {
   local target relative project inside

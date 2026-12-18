@@ -1,7 +1,7 @@
 #!/bin/bash
 # Lists the managed projects and where each one stands, for the project list (daily run).
 #
-#   bash .claude/skills/manager/scripts/list-projects.sh
+#   bash .claude/manager/scripts/list-projects.sh
 #
 # A managed project is a folder in ~/Developer (other than dev-toolkit) with
 # .agent/to-manager/status.md. A project listed in management/projects.md whose folder or

@@ -8,7 +8,7 @@
 # task, so rules never change under a task that is running. So no project is skipped for
 # building or being paused, and a project that works at night still gets its rules.
 #
-#   bash .claude/skills/manager/scripts/distribute.sh <project name>...
+#   bash .claude/manager/scripts/distribute.sh <project name>...
 #
 # Each project is a folder in ~/Developer with an .agent folder. Prints one line per project:
 # "distributed: <project>" or "skipped: <project>: <reason>". Exits 1 if any was skipped.

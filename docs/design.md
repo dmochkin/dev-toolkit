@@ -68,11 +68,12 @@ dev-toolkit/
 | `USER-AGENTS-STARTUP.md` | The steps the user follows to start a new project with the kit. | The entry point for a new project, next to `README.md`. It points into `quickstart/`. The user runs it; no agent does. |
 | `.gitignore` | Keeps `management/recommendations/`, `management/projects.md`, `management/stack.md` and `management/STOP.md` out of git. | They describe the user's own projects, and dev-toolkit is public. |
 | `.github/workflows/tests.yml` | Runs the three test suites on Linux for every pull request. | The kit must run on Linux (UD-09), and a pull request shows whether the tests pass. It uses no third-party actions. |
-| `.claude/skills/manager/` | The manager agent's skill, and `scripts/` with its mechanical jobs. | Claude Code finds a folder's skills under `.claude/skills/`. |
-| `.claude/hooks/manager-guard.sh` | The manager's guard: what it may write and run. | The skill and `manager-opus` load it from their frontmatter, so it runs only while the manager works. |
+| `.claude/skills/manager-daily/`, `.claude/skills/manager-weekly/` | The manager agent's two skills, one per run: `/manager-daily` and `/manager-weekly`. | Claude Code finds a folder's skills under `.claude/skills/`. One skill per run keeps each one short, and the weekly run never loads the daily run's steps. |
+| `.claude/manager/` | `common.md`, the rules both skills and `manager-opus` follow, and `scripts/` with the mechanical jobs. | Shared by both skills, so it lives outside `.claude/skills/`. |
+| `.claude/hooks/manager-guard.sh` | The manager's guard: what it may write and run. | Both skills and `manager-opus` load it from their frontmatter, so it runs only while the manager works. |
 | `.claude/agents/manager-opus.md` | The agent the manager hands a hard step to, on Opus, under the same guard. | Claude Code finds a folder's agents under `.claude/agents/`. |
 | `tests/test-manager.sh` | Tests for the manager's skill text, guard and scripts. | Run after any manager change, like the kit's tests. |
-| `docs/` | How dev-toolkit itself works. | For the user and future design work, not for project agents. |
+| `docs/` | How dev-toolkit itself works (`design.md`), and how to maintain it by hand (`runbook.md`). | For the user and future design work, not for project agents. |
 | `rules/` | What every project's agents read. | Project agents cannot read dev-toolkit, so the manager copies every file here into each project's `.agent/rules/` (see [Distribute](#2-distribute)). |
 | `management/` | The manager's own bookkeeping. | Only the manager and the user use it. Nothing here goes to projects. |
 | `quickstart/` | What a new project gets once, at startup. | After startup the project owns its copy. |
@@ -280,9 +281,11 @@ until the user approves it.
 
 ## Manager agent
 
-- A skill, in `.claude/skills/manager/SKILL.md` in dev-toolkit, where Claude Code finds a
-  folder's skills. It runs in a session opened in `~/Developer/dev-toolkit`, started by the
-  user or by a desktop scheduled task the user set up. It is an orchestrator, like the kit's
+- Two skills, one per run, in `.claude/skills/manager-daily/` and
+  `.claude/skills/manager-weekly/` in dev-toolkit, where Claude Code finds a folder's
+  skills. Both follow `.claude/manager/common.md`, the rules every run shares. A run
+  happens in a session opened in `~/Developer/dev-toolkit`, started by the user or by a
+  desktop scheduled task the user set up. Each skill is an orchestrator, like the kit's
   `agent-loop` skill.
 
 - The only agent that reads and writes outside its own project folder, and only inside
@@ -297,10 +300,11 @@ until the user approves it.
   `NIGHT_RESUME_END_HOUR` in the kit's `config.sh`). So the manager does not take the
   usage that paused projects wait for at night. A project that resumed at night may still
   be working; both stay under the kit's usage gate.
-- The run kind comes from the prompt: `daily` (jobs 1 to 4) or `weekly` (job 6, then job 5).
-  The scheduled tasks' prompts are exactly `/manager daily` and `/manager weekly`, nothing
-  else. The manager's guard is loaded by the skill, so it runs only once the skill is
-  invoked; a prompt that does not invoke the skill would run with no guard.
+- The run kind is the skill: `/manager-daily` (jobs 1 to 4) or `/manager-weekly` (job 6,
+  then job 5). The scheduled tasks' prompts are exactly `/manager-daily` and
+  `/manager-weekly`, nothing else. The manager's guard is loaded by the skill, so it runs
+  only once the skill is invoked; a prompt that does not invoke a skill would run with no
+  guard.
 - Never changes a dev-toolkit working tree with uncommitted changes: those are the user's
   work, so the run stops and says so.
 - Work only starts on the user's flag. A flag is either the user starting the work, or a
@@ -331,7 +335,7 @@ until the user approves it.
   stored that could drift from the files.
 - The weekly run does not touch the branch: it writes only git-ignored files, so a dirty
   tree or a second open manager branch never stops the subscription check (UD-08).
-- The mechanical jobs are scripts in `.claude/skills/manager/scripts/`, tested by
+- The mechanical jobs are scripts in `.claude/manager/scripts/`, tested by
   `tests/test-manager.sh`: the usage check, the branch, the project list, the pin check,
   carry-over, the history of earlier runs, re-proposals, distribution, the release lookup
   and the notification. The
@@ -347,14 +351,14 @@ until the user approves it.
 ### Guard
 
 The manager is the one agent that reaches outside its own folder, so its reach is enforced
-by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill and the
+by `.claude/hooks/manager-guard.sh`, not only written in its skills. Both skills and the
 `manager-opus` agent load it in their frontmatter; the kit's global guards run as well.
 
 - A skill's hooks start when the skill is invoked and stay until the session ends. So the
-  scheduled prompts invoke the skill directly (above), and the skill's first step checks
+  scheduled prompts invoke the skill directly (above), and each skill's first step checks
   that the guard is active: it runs `uname -s`, which only the guard refuses, and stops if
-  the command runs. A session where you ran `/manager` yourself stays under the guard until
-  it ends: start a new session for other work.
+  the command runs. A session where you ran `/manager-daily` or `/manager-weekly` yourself
+  stays under the guard until it ends: start a new session for other work.
 - File writes: only `rules/`, `management/` and `quickstart/stack-templates/` in dev-toolkit,
   and `.agent/rules-incoming/` in a project (never `.agent/rules/`: rules reach it only
   through the project's `take-rules.sh`). Paths are resolved first
@@ -364,7 +368,7 @@ by `.claude/hooks/manager-guard.sh`, not only written in its skill. The skill an
   `-delete`, `sort` and `uniq` without an output file, ...), safe git commands (status, log,
   show, diff, add, commit without `--amend`, checkout or switch to an existing branch,
   listing branches, `pull --ff-only`, a plain fetch), and the scripts in
-  `.claude/skills/manager/scripts/`. No redirects, no command substitution, no variables,
+  `.claude/manager/scripts/`. No redirects, no command substitution, no variables,
   no quoted options.
 - git works on dev-toolkit only: `-C` must name it, `cd` stays inside it, and git is refused
   when the session's folder is elsewhere. Options that run a program or write a file
@@ -483,7 +487,7 @@ plus any empty "Release date of the version in use", and the line `Last release 
 YYYY-MM-DD`. It never removes rows and never edits any other column or text. It lists the
 new releases, and any it could not find, in `YYYY-MM-DD-release-check.md`. If the last
 check is more than 8 days old, the next recommendations file flags it, so the user can run
-`/manager weekly` by hand.
+`/manager-weekly` by hand.
 
 ### 6. Subscription check
 

@@ -3,10 +3,10 @@
 # never reads the whole history itself. Nothing is stored: the answer is worked out again
 # each time from management/recommendations/ and management/discarded-rules.md.
 #
-#   bash .claude/skills/manager/scripts/history.sh rejected       struck-through items
-#   bash .claude/skills/manager/scripts/history.sh questions      answered and dismissed questions
-#   bash .claude/skills/manager/scripts/history.sh collected      source files already collected
-#   bash .claude/skills/manager/scripts/history.sh old-wordings   old wordings of changed or removed rules
+#   bash .claude/manager/scripts/history.sh rejected       struck-through items
+#   bash .claude/manager/scripts/history.sh questions      answered and dismissed questions
+#   bash .claude/manager/scripts/history.sh collected      source files already collected
+#   bash .claude/manager/scripts/history.sh old-wordings   old wordings of changed or removed rules
 #
 # Prints tab-separated lines, one per id or file (the newest file wins for an id):
 #   rejected   <id>  <text>

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sends the manager's notification through the agent kit's notifier.
 #
-#   bash .claude/skills/manager/scripts/notify.sh "<mac message>" "<phone message>"
+#   bash .claude/manager/scripts/notify.sh "<mac message>" "<phone message>"
 #
 # The phone message leaves the computer, so it holds only numbers, never project names.
 
