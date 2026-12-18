@@ -1,7 +1,8 @@
 # dev-toolkit
 
-Run several projects with Claude Code agents and keep them consistent, guarded and inside
-your subscription, from one repo, with you approving every change.
+Start every project from one template, let Claude Code agents develop it under
+guardrails, and keep all your projects' rules and versions in sync, with you approving
+every change.
 
 ## Why
 
