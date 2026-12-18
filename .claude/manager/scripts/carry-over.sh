@@ -2,7 +2,7 @@
 # Works out, from the files and git alone, what today's daily run must apply, carry over and
 # answer. Nothing is marked in any file, so a rerun gives the same answer.
 #
-#   bash .claude/skills/manager/scripts/carry-over.sh
+#   bash .claude/manager/scripts/carry-over.sh
 #
 # Reads only the latest recommendations file from before today, plus the weekly files from
 # after it (for their questions). Every item and question has a stable id:

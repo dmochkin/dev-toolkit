@@ -1,11 +1,13 @@
 #!/bin/bash
-# Tests for the dev-toolkit manager: its skill text, its guard hook and its scripts.
+# Tests for the dev-toolkit manager: its skills' text, its guard hook and its scripts.
 # Runs against throwaway folders; your real ~/Developer and ~/.claude are never touched.
 #
 #   bash tests/test-manager.sh   (from dev-toolkit)
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-skill="$repo/.claude/skills/manager/SKILL.md"
+daily="$repo/.claude/skills/manager-daily/SKILL.md"
+weekly="$repo/.claude/skills/manager-weekly/SKILL.md"
+common="$repo/.claude/manager/common.md"
 
 # A throwaway ~/Developer with a copy of dev-toolkit (as a git repo) and one project,
 # and a throwaway home with the agent kit installed.
@@ -25,16 +27,16 @@ mkdir -p "$HOME/.claude/agent-kit/state"
 developer="$sandbox/Developer"
 toolkit="$developer/dev-toolkit"
 app="$developer/app"
-mkdir -p "$toolkit/.claude/skills/manager" "$toolkit/.claude/hooks" "$toolkit/management/recommendations" \
+mkdir -p "$toolkit/.claude/manager" "$toolkit/.claude/hooks" "$toolkit/management/recommendations" \
          "$app/.agent/to-manager" "$app/src"
-cp -R "$repo/.claude/skills/manager/scripts" "$toolkit/.claude/skills/manager/scripts"
+cp -R "$repo/.claude/manager/scripts" "$toolkit/.claude/manager/scripts"
 cp "$repo/.claude/hooks/manager-guard.sh" "$toolkit/.claude/hooks/"
 cp -R "$repo/rules" "$toolkit/rules"
 printf 'management/recommendations/\n' > "$toolkit/.gitignore"
 git -C "$toolkit" init -q -b main
 git -C "$toolkit" add -A
 git -C "$toolkit" commit -q -m "toolkit"
-scripts="$toolkit/.claude/skills/manager/scripts"
+scripts="$toolkit/.claude/manager/scripts"
 
 passed=0
 failed=0
@@ -49,26 +51,27 @@ check() {
   fi
 }
 
-# Prints the text of one "### <number> ..." section of the skill.
+# Prints the text of one "### <number> ..." section of a skill: skill_section <file> <number>.
 skill_section() {
+  local file="$1"; shift
   awk -v heading="### $1 " '
     index($0, heading) == 1 { inside = 1; next }
     inside && /^##/ { exit }
     inside { print }
-  ' "$skill"
+  ' "$file"
 }
 
 # Prints the line number of the first line in the input that matches the pattern.
 line_of() { grep -n -m 1 -E -- "$1" | cut -d: -f1; }
 
 echo "== skill: subscription check stops in a safe order"
-stop_steps=$(skill_section 3.1 | sed -n '/do these in this order/,$p')
+stop_steps=$(skill_section "$weekly" 2.1 | sed -n '/do these in this order/,$p')
 file_step=$(line_of '^1\. Write the subscription-check file' <<<"$stop_steps")
 notify_step=$(line_of '^2\. Send the notification' <<<"$stop_steps")
 stop_step=$(line_of '^3\. Write `management/STOP.md` last' <<<"$stop_steps")
-check "3.1 writes the file first" 1 "$([ -n "$file_step" ] && echo 1)"
-check "3.1 notifies after the file" yes "$([ -n "$notify_step" ] && [ "$notify_step" -gt "$file_step" ] && echo yes)"
-check "3.1 writes STOP.md after the notification" yes "$([ -n "$stop_step" ] && [ "$stop_step" -gt "$notify_step" ] && echo yes)"
+check "2.1 writes the file first" 1 "$([ -n "$file_step" ] && echo 1)"
+check "2.1 notifies after the file" yes "$([ -n "$notify_step" ] && [ "$notify_step" -gt "$file_step" ] && echo yes)"
+check "2.1 writes STOP.md after the notification" yes "$([ -n "$stop_step" ] && [ "$stop_step" -gt "$notify_step" ] && echo yes)"
 check "STOP.md is git-ignored" yes "$(git -C "$repo" check-ignore -q management/STOP.md && echo yes || echo no)"
 
 echo "== rules: stable ids"
@@ -100,8 +103,8 @@ check "UD-10 records the GitHub plan" yes "$(grep -q 'user has GitHub Pro' "$dec
 check "Windows is recorded as a future improvement" yes "$(grep -q 'Windows is a future improvement' "$decisions" && echo yes || echo no)"
 check "discarded list is keyed by id" yes "$(grep -q '^| Id | Date and time | File | Old wording | New wording |' "$discarded" && echo yes || echo no)"
 check "re-proposals are a set of rows" yes "$(grep -q '^| Id | Project | Source date |' "$discarded" && echo yes || echo no)"
-check "skill distributes by plain overwrite" yes "$(skill_section 2.5 | tr -s ' \n' '  ' | grep -q 'A plain overwrite, never a merge' && echo yes || echo no)"
-check "skill no longer collects local additions" no "$(grep -qi 'local additions:' "$skill" && echo yes || echo no)"
+check "skill distributes by plain overwrite" yes "$(skill_section "$daily" 2.5 | tr -s ' \n' '  ' | grep -q 'A plain overwrite, never a merge' && echo yes || echo no)"
+check "skill no longer collects local additions" no "$(cat "$daily" "$weekly" "$common" | grep -qi 'local additions:' && echo yes || echo no)"
 
 echo "== manager guard"
 guard_decision() {
@@ -127,7 +130,8 @@ done
 ln -s "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/rules/link-to-guard.md"
 for denied in "$toolkit/management/recommendations/2000-01-01-recommendations.md" \
               "$toolkit/management/recommendations/old/$guard_today-x.md" \
-              "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/.claude/skills/manager/SKILL.md" \
+              "$toolkit/.claude/hooks/manager-guard.sh" "$toolkit/.claude/skills/manager-daily/SKILL.md" \
+              "$toolkit/.claude/manager/common.md" \
               "$toolkit/quickstart/ai-agent-blueprint/global/install.sh" "$toolkit/docs/design.md" \
               "$toolkit/README.md" "$app/src/main.py" "$app/.agent/to-manager/status.md" "$app/README.md" \
               "$toolkit/rules/../.claude/settings.json" "$toolkit/.agent/rules/coding-style.md" \
@@ -144,9 +148,9 @@ for allowed in "git status" "git log --oneline -5" "git show main:rules/coding-s
                "cd rules && ls" "sort -u notes.txt" "sort -k2 -n notes.txt" "uniq -c notes.txt" \
                "uniq -f 1 notes.txt" "file notes.txt" "git switch main" \
                "cat ../app/README.md | head -5" "grep -n Status ../app/.agent/to-manager/status.md 2>/dev/null" \
-               "find ../app -name '*.toml'" "bash .claude/skills/manager/scripts/start-branch.sh" \
-               'bash .claude/skills/manager/scripts/notify.sh "Run done -> 4 items wait." "4 items wait."' \
-               "bash .claude/skills/manager/scripts/distribute.sh app && echo done"; do
+               "find ../app -name '*.toml'" "bash .claude/manager/scripts/start-branch.sh" \
+               'bash .claude/manager/scripts/notify.sh "Run done -> 4 items wait." "4 items wait."' \
+               "bash .claude/manager/scripts/distribute.sh app && echo done"; do
   check "bash allowed: $allowed" allow "$(guard_decision "$(bash_call "$allowed")")"
 done
 for denied in "git push" "git push origin manager/2026-12-02" "git merge manager/2026-12-01" "git reset --hard HEAD~1" \
@@ -155,7 +159,7 @@ for denied in "git push" "git push origin manager/2026-12-02" "git merge manager
               "git config core.hooksPath /dev/null" "git fetch . manager/x:main" "git checkout -f main" "git pull" \
               "echo x > rules/coding-style.md" "cat x >> management/projects.md" "cp rules/coding-style.md ../app/src/" \
               "rm -rf ../app" "mv rules ../x" "sed -i '' s/a/b/ rules/coding-style.md" "bash -c 'rm -rf ../app'" \
-              "bash ../app/run.sh" "bash .claude/skills/manager/scripts/../../../../x.sh" 'cat "$(rm -rf ../app)"' \
+              "bash ../app/run.sh" "bash .claude/manager/scripts/../../../../x.sh" 'cat "$(rm -rf ../app)"' \
               'ls `rm x`' "find . -delete" "find . -exec rm {} +" "curl https://example.invalid" "python3 -c 'print(1)'" \
               "X=1 git status" 'rm $HOME/x' "git status; rm -rf ../app" "ls 'unclosed" \
               'git fetch --upload-pack="touch /tmp/pwned; git-upload-pack" .' "git fetch --upload-pack=x ." \
@@ -186,13 +190,19 @@ for denied in CronCreate ScheduleWakeup mcp__mail__send_message; do
 done
 check "agent allowed: manager-opus" allow "$(guard_decision "$(agent_call manager-opus)")"
 check "agent refused: general-purpose" deny "$(guard_decision "$(agent_call general-purpose)")"
-check "skill checks the guard first (uname -s)" yes "$(grep -q '^0\. Check that the guard is active: run `uname -s`' "$skill" && echo yes || echo no)"
-check "N11: the weekly run skips the branch step" yes "$(grep -q '^4\. Daily run only' "$skill" && echo yes || echo no)"
-check "N10: collect uses history.sh collected" yes "$(skill_section 2.4 | grep -q 'history.sh collected' && echo yes || echo no)"
-check "N10: rejections come from history.sh" yes "$(skill_section 2.4 | grep -q 'history.sh rejected' && echo yes || echo no)"
-check "N15: proposals are compared with every old wording" yes "$(skill_section 2.4 | grep -q 'history.sh old-wordings' && echo yes || echo no)"
-check "N10: the daily file lists what it collected" yes "$(grep -q '^## Collected' "$skill" && echo yes || echo no)"
-check "skill wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$skill" && echo yes || echo no)"
+for skill in "$daily" "$weekly"; do
+  name=$(basename "$(dirname "$skill")")
+  check "$name checks the guard first (uname -s)" yes "$(grep -q '0\. Check that the guard is active: run `uname -s`' "$skill" && echo yes || echo no)"
+  check "$name wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$skill" && echo yes || echo no)"
+  check "$name reads the shared rules" yes "$(grep -q 'Read `.claude/manager/common.md`' "$skill" && echo yes || echo no)"
+done
+check "N11: the weekly run skips the branch step" no "$(grep -q 'start-branch.sh' "$weekly" && echo yes || echo no)"
+check "the daily run starts its branch" yes "$(grep -q 'start-branch.sh' "$daily" && echo yes || echo no)"
+check "N10: collect uses history.sh collected" yes "$(skill_section "$daily" 2.4 | grep -q 'history.sh collected' && echo yes || echo no)"
+check "N10: rejections come from history.sh" yes "$(skill_section "$daily" 2.4 | grep -q 'history.sh rejected' && echo yes || echo no)"
+check "N15: proposals are compared with every old wording" yes "$(skill_section "$daily" 2.4 | grep -q 'history.sh old-wordings' && echo yes || echo no)"
+check "N10: the daily file lists what it collected" yes "$(grep -q '^## Collected' "$daily" && echo yes || echo no)"
+check "no file points to the old manager skill" "" "$(git -C "$repo" grep -l -e 'skills/manager/' -e '/manager daily' -e '/manager weekly' -- . ':!tests/test-manager.sh' ':!management/recommendations')"
 check "manager-opus wires the guard" yes "$(grep -q 'command: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/manager-guard.sh"' "$repo/.claude/agents/manager-opus.md" && echo yes || echo no)"
 
 echo "== usage-ok.sh"

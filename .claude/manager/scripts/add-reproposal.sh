@@ -3,7 +3,7 @@
 # management/discarded-rules.md is a set: one row per rule, project and source date, so a
 # rerun, or a project whose distribution was skipped, never counts twice.
 #
-#   bash .claude/skills/manager/scripts/add-reproposal.sh <rule id> <project> <source date>
+#   bash .claude/manager/scripts/add-reproposal.sh <rule id> <project> <source date>
 #
 # The source date is the date of the daily review or retro that proposed it (YYYY-MM-DD).
 # Prints "added" or "already recorded", then "<id>: proposed again <n> times".

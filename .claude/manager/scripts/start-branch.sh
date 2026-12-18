@@ -2,7 +2,7 @@
 # Puts dev-toolkit on the branch this run commits to. Never more than one manager branch is
 # open: rules reach projects only from main, so a second branch would pile up and conflict.
 #
-#   bash .claude/skills/manager/scripts/start-branch.sh
+#   bash .claude/manager/scripts/start-branch.sh
 #
 # 1. Stops if the working tree has uncommitted changes (they are the user's work).
 # 2. Updates main with --ff-only when there is a remote, so merged pull requests count.

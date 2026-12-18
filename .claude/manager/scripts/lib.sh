@@ -4,7 +4,7 @@
 # The scripts do the manager's mechanical jobs, so they can be tested. The model keeps only
 # the judgement: collecting and wording proposals, and answering questions.
 
-toolkit_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+toolkit_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 # Managed projects are the folders next to dev-toolkit (~/Developer).
 developer_dir="${MANAGER_DEVELOPER_DIR:-$(dirname "$toolkit_dir")}"
 # Tests set MANAGER_TODAY to pin the date.

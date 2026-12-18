@@ -2,7 +2,7 @@
 # Says whether a manager run may start: both the 5-hour and the weekly window must be at or
 # below the start limit, the reading must be fresh, and extra usage must be off.
 #
-#   bash .claude/skills/manager/scripts/usage-ok.sh
+#   bash .claude/manager/scripts/usage-ok.sh
 #
 # Call mcp__ccd_session_mgmt__get_usage first: the agent kit saves its answer.
 # Prints "ok: ..." and exits 0, or "stop: <reason>" and exits 1.

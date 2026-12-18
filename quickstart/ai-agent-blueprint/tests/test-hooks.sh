@@ -84,9 +84,9 @@ for denied in "git push" "cd app && git push origin main" "git -C app push" "gh 
               "git config core.hooksPath /dev/null" "rm .githooks/pre-commit"; do
   check "deny: $denied" deny "$(decision_of bash-guard.sh "$(bash_call "$denied")")"
 done
-# The manager's notification command (dev-toolkit manager skill, section 5).
+# The manager's notification command (dev-toolkit manager, .claude/manager/common.md section 4).
 notify_command() {
-  printf '%s' "bash .claude/skills/manager/scripts/notify.sh \"$1\" \"$2\""
+  printf '%s' "bash .claude/manager/scripts/notify.sh \"$1\" \"$2\""
 }
 check "allow: manager notification" allow \
   "$(decision_of bash-guard.sh "$(bash_call "$(notify_command "Run done. 4 items wait for you." "Run done. 4 items wait for you.")")")"
@@ -257,7 +257,7 @@ for denied in "echo x > .claude/hooks/reviewer-guard.sh" "sed -i '' s/a/b/ .clau
 done
 check "kit project, allow: cat .claude/agents/reviewer.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .claude/agents/reviewer.md")")"
 check "plain project, allow: write its own skills" allow \
-  "$(decision_of bash-guard.sh "$(bash_call "cp /tmp/x .claude/skills/manager/SKILL.md")" "$plain_project")"
+  "$(decision_of bash-guard.sh "$(bash_call "cp /tmp/x .claude/skills/manager-daily/SKILL.md")" "$plain_project")"
 check "kit project, allow: cat .agent/rules/coding-style.md" allow "$(decision_of bash-guard.sh "$(bash_call "cat .agent/rules/coding-style.md")")"
 check "manager session, allow: copy rules into a project" allow \
   "$(decision_of bash-guard.sh "$(bash_call "cp rules/coding-style.md ~/Developer/app/.agent/rules/")" "$plain_project")"

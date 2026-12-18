@@ -3,11 +3,11 @@
 # (weekly run). The registries answer exactly and for free, so no web search is needed for
 # what they cover.
 #
-#   bash .claude/skills/manager/scripts/release-lookup.sh pypi <package>
-#   bash .claude/skills/manager/scripts/release-lookup.sh npm <package>
-#   bash .claude/skills/manager/scripts/release-lookup.sh github <owner>/<repo>
-#   bash .claude/skills/manager/scripts/release-lookup.sh endoflife <product> [<cycle>]
-#   bash .claude/skills/manager/scripts/release-lookup.sh docker <image> [<variant>]
+#   bash .claude/manager/scripts/release-lookup.sh pypi <package>
+#   bash .claude/manager/scripts/release-lookup.sh npm <package>
+#   bash .claude/manager/scripts/release-lookup.sh github <owner>/<repo>
+#   bash .claude/manager/scripts/release-lookup.sh endoflife <product> [<cycle>]
+#   bash .claude/manager/scripts/release-lookup.sh docker <image> [<variant>]
 #
 # Prints "<version><TAB><release date YYYY-MM-DD>", or "not found: <reason>" and exits 1.
 #

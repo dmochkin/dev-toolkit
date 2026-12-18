@@ -1,26 +1,118 @@
 # dev-toolkit
 
-The master of the shared rules, stack and agent kit for every project in `~/Developer`.
-A public repo: it never holds secrets, and the files that describe the user's own projects
-are git-ignored.
+Run several projects with Claude Code agents and keep them consistent, guarded and inside
+your subscription, from one repo, with you approving every change.
 
-## What is in it
+## Why
 
-| Path | Use it to |
-| --- | --- |
-| `USER-AGENTS-STARTUP.md` | Start a new project with the agent kit, step by step, by hand. |
-| `rules/coding-style.md` | Write and review code. Reviewers judge code against it, not their own taste. |
-| `rules/user-decisions.md` | Check what is already settled for all projects before raising it again. |
-| `management/projects.md` | See which projects are managed and where each one stands. Git-ignored; `projects-sample.md` shows its layout. |
-| `management/stack.md` | Pick the exact version of every tool, package and base image. Git-ignored; `stack-sample.md` shows its layout. |
-| `management/discarded-rules.md` | See which rules were removed or replaced, and when. |
-| `quickstart/ai-agent-blueprint/` | The agent kit: designer, coder and reviewer agents. |
-| `quickstart/ai-agent-blueprint/tests/` and `tests/` | The three test suites (kit hooks, project template, manager), run after any change; see the runbook. They use throwaway folders, never your real `~/.claude`. |
-| `quickstart/stack-templates/` | Starting files per stack, such as `python/ruff.toml`. |
-| `.claude/skills/manager/` | Run the manager agent: `/manager daily` or `/manager weekly`. |
-| `docs/design.md` | How dev-toolkit works, including the manager agent. |
+Once you have AI agents building more than one project, each project starts to drift:
 
-## What it needs
+- **Rules drift.** Every project picks its own conventions, and agents ask you the same
+  settled questions again and again, project after project.
+- **Versions drift.** One project pins Python 3.14, another floats on `python:latest`, and
+  nobody decided it.
+- **Agents go too far.** Without guardrails an agent can push to `main`, read a `.env`,
+  change its own settings or "fix" the hook that stopped it.
+- **Spend goes up.** A long agent run can burn the plan's limits overnight or tip into paid
+  extra usage.
+- **You can't watch it all.** Ideas from one project's reviews never reach the others.
+
+dev-toolkit is one place for these decisions. It holds a single master copy of the rules
+and versions, a kit that **enforces** them in every project (hooks, not just prompts), and
+a manager agent that keeps everything in sync. Agents only **propose**: nothing changes
+until you approve it.
+
+## Is this for you?
+
+It fits if you:
+
+- build several projects with **Claude Code in the Claude desktop app**, mostly on your own;
+- want agents to do long, multi-step work (design → code → review) while you review and
+  merge;
+- want hard limits: no pushes, no secrets, no spend beyond the subscription;
+- work on macOS or Linux.
+
+It's not a fit if you use other coding agents (Cursor, Copilot, ...), work on Windows, or
+work on a team that already has its own review and governance process. It's opinionated
+and built for one person's setup. Fork it and change the rules to make them yours.
+
+## What it does
+
+dev-toolkit has three parts:
+
+1. **Rules** (`rules/`): the coding style and the decisions that are settled for every
+   project. Each rule has a stable id (`CS-07`, `UD-02`), so agents cite rules instead of
+   arguing about them.
+2. **Agent kit** (`quickstart/ai-agent-blueprint/`): global guards installed once into
+   Claude Code, and a project template with a designer, a coder and a reviewer agent that
+   work in a loop. Hooks stop the agents from pushing, reading secrets, changing their own
+   rules or going over 80% of the plan's usage.
+3. **Manager** (`/manager-daily`, `/manager-weekly`): a guarded agent that runs in
+   dev-toolkit. Every day it collects what the projects learned, checks their version pins,
+   copies the latest rules into each project and writes you one file of recommendations to
+   tick. Every week it checks that the subscription still covers everything, and looks up
+   new releases and security patches.
+
+```mermaid
+flowchart LR
+    you(["You"])
+    subgraph toolkit["dev-toolkit"]
+        rules["rules/<br/>coding style, decisions"]
+        stack["management/stack.md<br/>exact versions"]
+        kit["agent kit<br/>guards + agents"]
+        manager["manager<br/>daily / weekly"]
+    end
+    subgraph projects["~/Developer"]
+        p1["project A<br/>designer · coder · reviewer"]
+        p2["project B<br/>designer · coder · reviewer"]
+    end
+    kit -- "set up once" --> p1 & p2
+    manager -- "latest rules" --> p1 & p2
+    p1 & p2 -- "reviews, retros, pins" --> manager
+    manager -- "recommendations to tick" --> you
+    you -- "approve, merge" --> rules & stack
+```
+
+## A day with dev-toolkit
+
+Here's an example with two projects, `notes-app` and `todo-api`.
+
+1. **Evening.** In `todo-api`, you start the build loop (`agent-loop`). The coder builds task
+   T-03 on its own branch and the reviewer checks it against `rules/coding-style.md`. You
+   get a branch to review and merge. When the coder tries `git push`, a hook refuses.
+2. **Night.** Usage reaches 78%. The loop writes a plan, pauses, and resumes by itself after
+   the limit resets.
+3. **05:15.** `/manager-daily` runs. It notices that `notes-app` floats on
+   `python:3.15-slim`, and that `todo-api`'s reviewer proposed a new rule. It copies the
+   current rules into both projects and writes you one file.
+4. **Morning.** You open the file, tick what you agree with and answer the questions:
+
+   ```markdown
+   # Recommendations 2026-12-18
+
+   Usage at start: 5-hour 4%, weekly 21%.
+
+   ## Questions
+   - [ ] Q-2026-12-18-01 · todo-api has a go.mod the pin check
+     cannot read. Are its versions exact? (from pin check)
+     Answer:
+
+   ## Items
+
+   ### Rule changes
+   - [x] I-2026-12-18-01 · Add to coding-style.md: "Log the request
+     id in every error message" (from todo-api, daily review)
+
+   ### Pins
+   - [ ] I-2026-12-18-02 · Pin python in notes-app to 3.15.1-slim
+   ```
+
+5. **Next run.** The manager applies what you ticked on its own branch, one commit per item.
+   You review and merge it. From then on, every project's agents follow the new rule.
+
+## How to use it
+
+### What it needs
 
 - macOS or Linux, `git`, `jq` and `bash`.
 - The Claude desktop app, for its usage tool (`mcp__ccd_session_mgmt__get_usage`). The kit's
@@ -31,9 +123,17 @@ are git-ignored.
   repositories need a paid GitHub plan for branch protection.
 - Docker, for the projects' checks (UD-04).
 
-## How it is used
+### Get started
 
-- **New project:** follow `USER-AGENTS-STARTUP.md`.
+1. **Install the kit's guards once:** `bash quickstart/ai-agent-blueprint/global/install.sh`.
+2. **Start a project:** follow [USER-AGENTS-STARTUP.md](USER-AGENTS-STARTUP.md). It covers
+   setup, design with the `designer` skill, and the build loop.
+3. **Run the manager:** open a session in dev-toolkit and type `/manager-daily` or
+   `/manager-weekly`, or set them up as desktop scheduled tasks
+   ([runbook](docs/runbook.md#run-the-manager)).
+
+### Ground rules
+
 - **Rules:** every file in `rules/` is what project agents work from. Each project keeps a
   copy in its git-ignored `.agent/rules/` folder.
 - **Versions:** take them from `management/stack.md`. Upgrades happen in a planned stack
@@ -44,67 +144,26 @@ are git-ignored.
 - **Changes:** the user approves every change before it enters dev-toolkit. A change without
   that approval is not valid.
 
-The manager agent keeps the projects and dev-toolkit in sync (see `docs/design.md`). The
-runbook below is the same work done by hand.
+### Where things are
 
-## Runbook
+- `USER-AGENTS-STARTUP.md`: start a new project with the agent kit, step by step.
+- `rules/coding-style.md`: write and review code. Reviewers judge code against it, not
+  their own taste.
+- `rules/user-decisions.md`: what is already settled for all projects.
+- `management/projects.md`: which projects are managed and where each one stands.
+  Git-ignored; `projects-sample.md` shows its layout.
+- `management/stack.md`: the exact version of every tool, package and base image.
+  Git-ignored; `stack-sample.md` shows its layout.
+- `management/discarded-rules.md`: which rules were removed or replaced, and when.
+- `quickstart/ai-agent-blueprint/`: the agent kit.
+- `quickstart/stack-templates/`: starting files per stack, such as `python/ruff.toml`.
+- `.claude/skills/manager-daily/`, `.claude/skills/manager-weekly/`: the manager's two
+  runs. `.claude/manager/` holds the rules both follow and their scripts.
+- `tests/`, `quickstart/ai-agent-blueprint/tests/`: the three test suites. They use
+  throwaway folders, never your real `~/.claude`.
+- [docs/runbook.md](docs/runbook.md): maintaining dev-toolkit by hand (rules, projects,
+  stack migrations, tests).
+- [docs/design.md](docs/design.md): how it all works, in full.
 
-Every change to dev-toolkit goes on a branch made from `main`. The user reviews the branch
-locally, then pushes it, opens a pull request and merges it on GitHub once the checks pass
-(UD-11). Nobody pushes to `main`
-directly. The "Tests" workflow runs the three test suites on Linux for every pull request;
-run them locally too:
-
-```bash
-bash quickstart/ai-agent-blueprint/tests/test-hooks.sh
-```
-
-```bash
-bash quickstart/ai-agent-blueprint/tests/test-template.sh
-```
-
-```bash
-bash tests/test-manager.sh
-```
-
-The kit runs on macOS and Linux. Windows is a future improvement.
-
-### Start a new project
-
-Follow `USER-AGENTS-STARTUP.md`.
-
-Every rule has a stable id (`CS-07`, `UD-02`). Ids never change and are never reused.
-
-### Change or remove a rule
-
-1. Edit the rule in `rules/coding-style.md` or `rules/user-decisions.md`. A changed rule
-   keeps its id. A removed rule's id is retired: no other rule ever gets it.
-2. Add a row to the "Discarded" table of `management/discarded-rules.md`: id, date and time,
-   file, old wording, and the new wording or "deleted".
-3. For `coding-style.md`, add a line to its changelog.
-
-### Add a rule
-
-Add it at the end of its section in `rules/coding-style.md` (with a changelog line) or at the
-end of `rules/user-decisions.md` (with its reason and source). Give it the file's "Next free
-id" and raise that line by one.
-
-### Copy the rules into a project
-
-`setup-project.sh` copies them from `main` when it creates a project. After that the
-manager stages new copies in each project's `.agent/rules-incoming/`, and the project's
-agents take them in at their next task. By hand: copy every file in `rules/` (from `main`)
-into the project's `.agent/rules-incoming/`. A plain overwrite: the master always wins, and
-projects keep no local additions.
-
-### Add a project
-
-Add a section to `management/projects.md`, using the fields in
-[docs/design.md](docs/design.md#projectsmd).
-
-### Stack migration
-
-1. Pick the new versions from the "Latest release" column of `management/stack.md`.
-2. Update the pins in every managed project and in `quickstart/stack-templates/`.
-3. Update the "Version in use" and release date columns of `management/stack.md`.
-4. Decide whether to remove the rows whose "Used by" says "no projects".
+This is a public repo: it never holds secrets, and the files that describe your own
+projects are git-ignored.

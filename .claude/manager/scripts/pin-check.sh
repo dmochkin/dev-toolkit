@@ -1,7 +1,7 @@
 #!/bin/bash
 # Reads the pinned versions of projects, for the stack list (daily run).
 #
-#   bash .claude/skills/manager/scripts/pin-check.sh <project name>...
+#   bash .claude/manager/scripts/pin-check.sh <project name>...
 #
 # Pin files, in the project folder and one folder down (frontend/, backend/, ...):
 #   requirements*.txt (hash-pinned lockfiles too), pyproject.toml (PEP 621 lists and Poetry
